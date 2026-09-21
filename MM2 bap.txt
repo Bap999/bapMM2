@@ -1,5 +1,6 @@
 
 
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -238,6 +239,16 @@ end
 local function playBotIdle(bot)
 	local anim = bot.animations
 
+	if bot.animationsEnabled == false then
+		if anim then
+			stopTrack(anim.walk, 0.10)
+			stopTrack(anim.idle1, 0.10)
+			stopTrack(anim.idle2, 0.10)
+			anim.currentIdle = nil
+		end
+		return
+	end
+
 	if not anim then
 		return
 	end
@@ -271,6 +282,16 @@ end
 
 local function playBotWalk(bot)
 	local anim = bot.animations
+
+	if bot.animationsEnabled == false then
+		if anim then
+			stopTrack(anim.walk, 0.10)
+			stopTrack(anim.idle1, 0.10)
+			stopTrack(anim.idle2, 0.10)
+			anim.currentIdle = nil
+		end
+		return
+	end
 
 	if not anim then
 		return
@@ -460,6 +481,34 @@ local availableWeaponNames = {}
 --------------------------------------------------
 
 WeaponPackRuntime = WeaponPackRuntime or {}
+
+WeaponPackRuntime.setBotAnimationsEnabled = function(bot, enabled)
+	if not bot then
+		return
+	end
+
+	bot.animationsEnabled =
+		enabled == true
+
+	local anim =
+		bot.animations
+
+	if not bot.animationsEnabled then
+		if anim then
+			stopTrack(anim.walk, 0.10)
+			stopTrack(anim.idle1, 0.10)
+			stopTrack(anim.idle2, 0.10)
+			anim.currentIdle = nil
+		end
+		return
+	end
+
+	if isBotActuallyMoving(bot) then
+		playBotWalk(bot)
+	else
+		playBotIdle(bot)
+	end
+end
 
 WeaponPackRuntime.selectedGunName = nil
 WeaponPackRuntime.selectedKnifeName = nil
@@ -3602,12 +3651,19 @@ local weaponsTabButton = createButton(
 	UDim2.new(0, 72, 0, 36)
 )
 
-WeaponPackRuntime.ControllerUI.SpawnerTradeTabButton = createButton(
-	"SPAWNER / TRADE",
+WeaponPackRuntime.ControllerUI.SpawnerTabButton = createButton(
+	"SPAWNER",
 	UDim2.new(0, 180, 0, 98),
-	UDim2.new(0, 150, 0, 36)
+	UDim2.new(0, 72, 0, 36)
 )
-WeaponPackRuntime.ControllerUI.SpawnerTradeTabButton.TextSize = 13
+WeaponPackRuntime.ControllerUI.SpawnerTabButton.TextSize = 11
+
+WeaponPackRuntime.ControllerUI.TradeTabButton = createButton(
+	"TRADE",
+	UDim2.new(0, 258, 0, 98),
+	UDim2.new(0, 72, 0, 36)
+)
+WeaponPackRuntime.ControllerUI.TradeTabButton.TextSize = 13
 
 local botsPage = Instance.new("Frame")
 botsPage.Size = UDim2.new(1, -48, 1, -156)
@@ -3622,29 +3678,21 @@ weaponsPage.BackgroundTransparency = 1
 weaponsPage.Visible = false
 weaponsPage.Parent = main
 
-WeaponPackRuntime.ControllerUI.SpawnerTradePage = Instance.new("Frame")
-WeaponPackRuntime.ControllerUI.SpawnerTradePage.Name = "SpawnerTradePage"
-WeaponPackRuntime.ControllerUI.SpawnerTradePage.Size = UDim2.new(1, -48, 1, -156)
-WeaponPackRuntime.ControllerUI.SpawnerTradePage.Position = UDim2.new(0, 24, 0, 142)
-WeaponPackRuntime.ControllerUI.SpawnerTradePage.BackgroundTransparency = 1
-WeaponPackRuntime.ControllerUI.SpawnerTradePage.Visible = false
-WeaponPackRuntime.ControllerUI.SpawnerTradePage.Parent = main
-
 WeaponPackRuntime.ControllerUI.SpawnerPage = Instance.new("Frame")
-WeaponPackRuntime.ControllerUI.SpawnerPage.Size = UDim2.new(1, 0, 1, -48)
-WeaponPackRuntime.ControllerUI.SpawnerPage.Position = UDim2.new(0, 0, 0, 48)
+WeaponPackRuntime.ControllerUI.SpawnerPage.Name = "SpawnerPage"
+WeaponPackRuntime.ControllerUI.SpawnerPage.Size = UDim2.new(1, -48, 1, -156)
+WeaponPackRuntime.ControllerUI.SpawnerPage.Position = UDim2.new(0, 24, 0, 142)
 WeaponPackRuntime.ControllerUI.SpawnerPage.BackgroundTransparency = 1
 WeaponPackRuntime.ControllerUI.SpawnerPage.Visible = false
-WeaponPackRuntime.ControllerUI.SpawnerPage.Parent =
-	WeaponPackRuntime.ControllerUI.SpawnerTradePage
+WeaponPackRuntime.ControllerUI.SpawnerPage.Parent = main
 
 WeaponPackRuntime.ControllerUI.TradePage = Instance.new("Frame")
-WeaponPackRuntime.ControllerUI.TradePage.Size = UDim2.new(1, 0, 1, -48)
-WeaponPackRuntime.ControllerUI.TradePage.Position = UDim2.new(0, 0, 0, 48)
+WeaponPackRuntime.ControllerUI.TradePage.Name = "TradePage"
+WeaponPackRuntime.ControllerUI.TradePage.Size = UDim2.new(1, -48, 1, -156)
+WeaponPackRuntime.ControllerUI.TradePage.Position = UDim2.new(0, 24, 0, 142)
 WeaponPackRuntime.ControllerUI.TradePage.BackgroundTransparency = 1
 WeaponPackRuntime.ControllerUI.TradePage.Visible = false
-WeaponPackRuntime.ControllerUI.TradePage.Parent =
-	WeaponPackRuntime.ControllerUI.SpawnerTradePage
+WeaponPackRuntime.ControllerUI.TradePage.Parent = main
 
 -- Bap branding: same style/font as the rest of the UI, BOTS tab only.
 -- Positioned at the bottom-left, enlarged to roughly 3x the previous size.
@@ -3658,19 +3706,23 @@ bapLabel.TextScaled = false
 bapLabel.TextXAlignment = Enum.TextXAlignment.Left
 bapLabel.Visible = true
 
--- Exact BAP clones for WEP EQUIP and the combined SPAWNER / TRADE tab.
--- These are cloned from the already configured BOTS BAP label, so size,
--- position, font, color, stroke, alignment, and every visual property match.
+-- Exact BAP clones for each top-level tab.
 WeaponPackRuntime.ControllerUI.WeaponsBapLabel = bapLabel:Clone()
 WeaponPackRuntime.ControllerUI.WeaponsBapLabel.Name = "WeaponsBapLabel"
 WeaponPackRuntime.ControllerUI.WeaponsBapLabel.Parent = weaponsPage
 WeaponPackRuntime.ControllerUI.WeaponsBapLabel.Visible = true
 
-WeaponPackRuntime.ControllerUI.SpawnerTradeBapLabel = bapLabel:Clone()
-WeaponPackRuntime.ControllerUI.SpawnerTradeBapLabel.Name = "SpawnerTradeBapLabel"
-WeaponPackRuntime.ControllerUI.SpawnerTradeBapLabel.Parent =
-	WeaponPackRuntime.ControllerUI.SpawnerTradePage
-WeaponPackRuntime.ControllerUI.SpawnerTradeBapLabel.Visible = true
+WeaponPackRuntime.ControllerUI.SpawnerBapLabel = bapLabel:Clone()
+WeaponPackRuntime.ControllerUI.SpawnerBapLabel.Name = "SpawnerBapLabel"
+WeaponPackRuntime.ControllerUI.SpawnerBapLabel.Parent =
+	WeaponPackRuntime.ControllerUI.SpawnerPage
+WeaponPackRuntime.ControllerUI.SpawnerBapLabel.Visible = true
+
+WeaponPackRuntime.ControllerUI.TradeBapLabel = bapLabel:Clone()
+WeaponPackRuntime.ControllerUI.TradeBapLabel.Name = "TradeBapLabel"
+WeaponPackRuntime.ControllerUI.TradeBapLabel.Parent =
+	WeaponPackRuntime.ControllerUI.TradePage
+WeaponPackRuntime.ControllerUI.TradeBapLabel.Visible = true
 
 local function setActiveTab(tabName)
 	local botsActive =
@@ -3681,10 +3733,6 @@ local function setActiveTab(tabName)
 		tabName == "SPAWNER"
 	local tradeActive =
 		tabName == "TRADE"
-	local spawnerTradeActive =
-		tabName == "SPAWNER_TRADE"
-		or spawnerActive
-		or tradeActive
 
 	botsPage.Visible =
 		botsActive
@@ -3692,14 +3740,25 @@ local function setActiveTab(tabName)
 	weaponsPage.Visible =
 		weaponsActive
 
-	WeaponPackRuntime.ControllerUI.SpawnerTradePage.Visible =
-		spawnerTradeActive
-
 	WeaponPackRuntime.ControllerUI.SpawnerPage.Visible =
-		false
+		spawnerActive
 
 	WeaponPackRuntime.ControllerUI.TradePage.Visible =
-		false
+		tradeActive
+
+	if not tradeActive
+		and WeaponPackRuntime.ControllerUI.BotWeaponPopup then
+
+		WeaponPackRuntime.ControllerUI.BotWeaponPopup.Visible =
+			false
+	end
+
+	if not botsActive
+		and WeaponPackRuntime.ControllerUI.BotCustomizePopup then
+
+		WeaponPackRuntime.ControllerUI.BotCustomizePopup.Visible =
+			false
+	end
 
 	botsTabButton.BackgroundColor3 =
 		botsActive
@@ -3711,11 +3770,15 @@ local function setActiveTab(tabName)
 		and Color3.fromRGB(92, 7, 20)
 		or Color3.fromRGB(14, 7, 10)
 
-	WeaponPackRuntime.ControllerUI.SpawnerTradeTabButton.BackgroundColor3 =
-		spawnerTradeActive
+	WeaponPackRuntime.ControllerUI.SpawnerTabButton.BackgroundColor3 =
+		spawnerActive
 		and Color3.fromRGB(92, 7, 20)
 		or Color3.fromRGB(14, 7, 10)
 
+	WeaponPackRuntime.ControllerUI.TradeTabButton.BackgroundColor3 =
+		tradeActive
+		and Color3.fromRGB(92, 7, 20)
+		or Color3.fromRGB(14, 7, 10)
 end
 
 botsTabButton.MouseButton1Click:Connect(function()
@@ -3726,13 +3789,17 @@ weaponsTabButton.MouseButton1Click:Connect(function()
 	setActiveTab("WEAPONS")
 end)
 
-WeaponPackRuntime.ControllerUI.SpawnerTradeTabButton.MouseButton1Click:Connect(function()
-	setActiveTab("SPAWNER_TRADE")
+WeaponPackRuntime.ControllerUI.SpawnerTabButton.MouseButton1Click:Connect(function()
+	setActiveTab("SPAWNER")
+end)
+
+WeaponPackRuntime.ControllerUI.TradeTabButton.MouseButton1Click:Connect(function()
+	setActiveTab("TRADE")
 end)
 
 WeaponPackRuntime.ControllerUI.AutoTradeLabel = Instance.new("TextLabel")
 WeaponPackRuntime.ControllerUI.AutoTradeLabel.Size = UDim2.new(0, 214, 0, 58)
-WeaponPackRuntime.ControllerUI.AutoTradeLabel.Position = UDim2.new(0, 6, 0, 140)
+WeaponPackRuntime.ControllerUI.AutoTradeLabel.Position = UDim2.new(0, 6, 0, 48)
 WeaponPackRuntime.ControllerUI.AutoTradeLabel.BackgroundColor3 = Color3.fromRGB(14, 7, 10)
 WeaponPackRuntime.ControllerUI.AutoTradeLabel.BackgroundTransparency = 0
 WeaponPackRuntime.ControllerUI.AutoTradeLabel.BorderSizePixel = 0
@@ -3742,7 +3809,7 @@ WeaponPackRuntime.ControllerUI.AutoTradeLabel.TextSize = 16
 WeaponPackRuntime.ControllerUI.AutoTradeLabel.Font = Enum.Font.GothamBold
 WeaponPackRuntime.ControllerUI.AutoTradeLabel.TextXAlignment = Enum.TextXAlignment.Center
 WeaponPackRuntime.ControllerUI.AutoTradeLabel.Parent =
-	WeaponPackRuntime.ControllerUI.SpawnerTradePage
+	WeaponPackRuntime.ControllerUI.TradePage
 
 WeaponPackRuntime.ControllerUI.AutoTradeLabelCorner = Instance.new("UICorner")
 WeaponPackRuntime.ControllerUI.AutoTradeLabelCorner.CornerRadius = UDim.new(0, 3)
@@ -3759,10 +3826,1709 @@ WeaponPackRuntime.ControllerUI.AutoTradeLabelStroke.Parent =
 WeaponPackRuntime.ControllerUI.AutoTradeEnabled = false
 WeaponPackRuntime.ControllerUI.AutoTradeButton = createButton(
 	"OFF",
-	UDim2.new(0, 232, 0, 140),
+	UDim2.new(0, 232, 0, 48),
 	UDim2.new(0, 74, 0, 58),
-	WeaponPackRuntime.ControllerUI.SpawnerTradePage
+	WeaponPackRuntime.ControllerUI.TradePage
 )
+
+-- Manual username trade controls.
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel = Instance.new("TextLabel")
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.Size = UDim2.new(1, -12, 0, 24)
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.Position = UDim2.new(0, 6, 0, 124)
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.BackgroundTransparency = 1
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.Text = "USERNAME"
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.TextColor3 = Color3.fromRGB(198, 31, 53)
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.TextSize = 13
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.Font = Enum.Font.GothamBold
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.TextXAlignment = Enum.TextXAlignment.Left
+WeaponPackRuntime.ControllerUI.TradeUsernameLabel.Parent =
+	WeaponPackRuntime.ControllerUI.TradePage
+
+WeaponPackRuntime.ControllerUI.TradeUsernameBox = Instance.new("TextBox")
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.Name = "TradeUsernameBox"
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.Size = UDim2.new(1, -12, 0, 44)
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.Position = UDim2.new(0, 6, 0, 150)
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.BackgroundColor3 = Color3.fromRGB(14, 7, 10)
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.BorderSizePixel = 0
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.Text = ""
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.PlaceholderText = "Enter username"
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.PlaceholderColor3 = Color3.fromRGB(128, 92, 100)
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.TextColor3 = Color3.fromRGB(240, 226, 230)
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.TextSize = 15
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.Font = Enum.Font.Gotham
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.ClearTextOnFocus = false
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.TextXAlignment = Enum.TextXAlignment.Left
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.Parent =
+	WeaponPackRuntime.ControllerUI.TradePage
+
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxPadding = Instance.new("UIPadding")
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxPadding.PaddingLeft = UDim.new(0, 12)
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxPadding.PaddingRight = UDim.new(0, 12)
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxPadding.Parent =
+	WeaponPackRuntime.ControllerUI.TradeUsernameBox
+
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxCorner = Instance.new("UICorner")
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxCorner.CornerRadius = UDim.new(0, 3)
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxCorner.Parent =
+	WeaponPackRuntime.ControllerUI.TradeUsernameBox
+
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxStroke = Instance.new("UIStroke")
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxStroke.Color = Color3.fromRGB(105, 7, 22)
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxStroke.Thickness = 1.25
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxStroke.Transparency = 0.05
+WeaponPackRuntime.ControllerUI.TradeUsernameBoxStroke.Parent =
+	WeaponPackRuntime.ControllerUI.TradeUsernameBox
+
+WeaponPackRuntime.ControllerUI.ManualTradeButton = createButton(
+	"TRADE",
+	UDim2.new(0, 6, 0, 204),
+	UDim2.new(1, -12, 0, 46),
+	WeaponPackRuntime.ControllerUI.TradePage
+)
+WeaponPackRuntime.ControllerUI.ManualTradeButton.TextSize = 16
+
+--------------------------------------------------
+-- BOT WEAPON PICKER
+-- Opens above MM2's trade GUI. Four weapon buttons per row.
+-- The popup can be dragged and resized from the bottom-right corner.
+--------------------------------------------------
+
+WeaponPackRuntime.ControllerUI.BuildBotWeaponPicker = function()
+	-- Remove a picker left behind by a previous script run.
+	local playerGui =
+		player:WaitForChild(
+			"PlayerGui"
+		)
+
+	local oldPickerGui =
+		playerGui:FindFirstChild(
+			"BAPBotWeaponPickerGui"
+		)
+
+	if oldPickerGui then
+		oldPickerGui:Destroy()
+	end
+
+	WeaponPackRuntime.ControllerUI.BotWeaponsButton =
+		createButton(
+			"BOT WEAPONS",
+			UDim2.new(0, 6, 0, 260),
+			UDim2.new(1, -12, 0, 46),
+			WeaponPackRuntime.ControllerUI.TradePage
+		)
+
+	WeaponPackRuntime.ControllerUI.BotWeaponsButton.TextSize =
+		15
+
+	local pickerGui =
+		Instance.new(
+			"ScreenGui"
+		)
+
+	pickerGui.Name =
+		"BAPBotWeaponPickerGui"
+
+	pickerGui.ResetOnSpawn =
+		false
+
+	pickerGui.IgnoreGuiInset =
+		true
+
+	-- MM2's TradeGUI uses DisplayOrder 10, so keep this picker above it.
+	pickerGui.DisplayOrder =
+		80
+
+	pickerGui.ZIndexBehavior =
+		Enum.ZIndexBehavior.Sibling
+
+	pickerGui.Parent =
+		playerGui
+
+	WeaponPackRuntime.ControllerUI.BotWeaponPickerGui =
+		pickerGui
+
+	WeaponPackRuntime.startOneSliceForGui(
+		pickerGui
+	)
+
+	local popup =
+		Instance.new(
+			"Frame"
+		)
+
+	popup.Name =
+		"BotWeaponPopup"
+
+	popup.Size =
+		UDim2.fromOffset(
+			540,
+			390
+		)
+
+	popup.Position =
+		UDim2.new(
+			0.5,
+			-270,
+			0.5,
+			-195
+		)
+
+	popup.BackgroundColor3 =
+		Color3.fromRGB(
+			5,
+			4,
+			6
+		)
+
+	popup.BorderSizePixel =
+		0
+
+	popup.Visible =
+		false
+
+	popup.Active =
+		true
+
+	popup.ZIndex =
+		100
+
+	popup.Parent =
+		pickerGui
+
+	WeaponPackRuntime.ControllerUI.BotWeaponPopup =
+		popup
+
+	local popupCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	popupCorner.CornerRadius =
+		UDim.new(
+			0,
+			6
+		)
+
+	popupCorner.Parent =
+		popup
+
+	local popupStroke =
+		Instance.new(
+			"UIStroke"
+		)
+
+	popupStroke.Color =
+		Color3.fromRGB(
+			145,
+			8,
+			24
+		)
+
+	popupStroke.Thickness =
+		2
+
+	popupStroke.Parent =
+		popup
+
+	local header =
+		Instance.new(
+			"Frame"
+		)
+
+	header.Name =
+		"Header"
+
+	header.Size =
+		UDim2.new(
+			1,
+			0,
+			0,
+			42
+		)
+
+	header.BackgroundColor3 =
+		Color3.fromRGB(
+			14,
+			7,
+			10
+		)
+
+	header.BorderSizePixel =
+		0
+
+	header.Active =
+		true
+
+	header.ZIndex =
+		101
+
+	header.Parent =
+		popup
+
+	local title =
+		Instance.new(
+			"TextLabel"
+		)
+
+	title.Size =
+		UDim2.new(
+			1,
+			-52,
+			1,
+			0
+		)
+
+	title.Position =
+		UDim2.fromOffset(
+			12,
+			0
+		)
+
+	title.BackgroundTransparency =
+		1
+
+	title.Text =
+		"BOT WEAPONS"
+
+	title.TextColor3 =
+		Color3.fromRGB(
+			240,
+			226,
+			230
+		)
+
+	title.TextSize =
+		16
+
+	title.Font =
+		Enum.Font.GothamBold
+
+	title.TextXAlignment =
+		Enum.TextXAlignment.Left
+
+	title.ZIndex =
+		102
+
+	title.Parent =
+		header
+
+	local closeButton =
+		Instance.new(
+			"TextButton"
+		)
+
+	closeButton.Size =
+		UDim2.fromOffset(
+			38,
+			30
+		)
+
+	closeButton.Position =
+		UDim2.new(
+			1,
+			-44,
+			0,
+			6
+		)
+
+	closeButton.BackgroundColor3 =
+		Color3.fromRGB(
+			92,
+			7,
+			20
+		)
+
+	closeButton.BorderSizePixel =
+		0
+
+	closeButton.Text =
+		"X"
+
+	closeButton.TextColor3 =
+		Color3.fromRGB(
+			255,
+			235,
+			238
+		)
+
+	closeButton.TextSize =
+		14
+
+	closeButton.Font =
+		Enum.Font.GothamBold
+
+	closeButton.ZIndex =
+		103
+
+	closeButton.Parent =
+		header
+
+	local closeCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	closeCorner.CornerRadius =
+		UDim.new(
+			0,
+			3
+		)
+
+	closeCorner.Parent =
+		closeButton
+
+	--------------------------------------------------
+	-- SEARCH BAR (inside Bot Weapons popup)
+	--------------------------------------------------
+
+	local searchFrame =
+		Instance.new(
+			"Frame"
+		)
+
+	searchFrame.Name =
+		"SearchFrame"
+
+	searchFrame.Size =
+		UDim2.new(
+			1,
+			-20,
+			0,
+			34
+		)
+
+	searchFrame.Position =
+		UDim2.fromOffset(
+			10,
+			50
+		)
+
+	searchFrame.BackgroundColor3 =
+		Color3.fromRGB(
+			14,
+			7,
+			10
+		)
+
+	searchFrame.BorderSizePixel =
+		0
+
+	searchFrame.ZIndex =
+		102
+
+	searchFrame.Parent =
+		popup
+
+	local searchCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	searchCorner.CornerRadius =
+		UDim.new(
+			0,
+			4
+		)
+
+	searchCorner.Parent =
+		searchFrame
+
+	local searchStroke =
+		Instance.new(
+			"UIStroke"
+		)
+
+	searchStroke.Color =
+		Color3.fromRGB(
+			92,
+			10,
+			24
+		)
+
+	searchStroke.Thickness =
+		1
+
+	searchStroke.Parent =
+		searchFrame
+
+	local searchIcon =
+		Instance.new(
+			"TextLabel"
+		)
+
+	searchIcon.Name =
+		"Icon"
+
+	searchIcon.Size =
+		UDim2.fromOffset(
+			30,
+			34
+		)
+
+	searchIcon.BackgroundTransparency =
+		1
+
+	searchIcon.Text =
+		"⌕"
+
+	searchIcon.TextColor3 =
+		Color3.fromRGB(
+			205,
+			70,
+			88
+		)
+
+	searchIcon.TextSize =
+		20
+
+	searchIcon.Font =
+		Enum.Font.GothamBold
+
+	searchIcon.ZIndex =
+		103
+
+	searchIcon.Parent =
+		searchFrame
+
+	local searchBox =
+		Instance.new(
+			"TextBox"
+		)
+
+	searchBox.Name =
+		"SearchWeapons"
+
+	searchBox.Size =
+		UDim2.new(
+			1,
+			-40,
+			1,
+			0
+		)
+
+	searchBox.Position =
+		UDim2.fromOffset(
+			34,
+			0
+		)
+
+	searchBox.BackgroundTransparency =
+		1
+
+	searchBox.ClearTextOnFocus =
+		false
+
+	searchBox.PlaceholderText =
+		"Search weapons..."
+
+	searchBox.PlaceholderColor3 =
+		Color3.fromRGB(
+			126,
+			100,
+			108
+		)
+
+	searchBox.Text =
+		""
+
+	searchBox.TextColor3 =
+		Color3.fromRGB(
+			244,
+			230,
+			234
+		)
+
+	searchBox.TextSize =
+		13
+
+	searchBox.Font =
+		Enum.Font.Gotham
+
+	searchBox.TextXAlignment =
+		Enum.TextXAlignment.Left
+
+	searchBox.ZIndex =
+		103
+
+	searchBox.Parent =
+		searchFrame
+
+	WeaponPackRuntime.ControllerUI.BotWeaponSearchBox =
+		searchBox
+
+	local scroll =
+		Instance.new(
+			"ScrollingFrame"
+		)
+
+	scroll.Name =
+		"WeaponList"
+
+	scroll.Size =
+		UDim2.new(
+			1,
+			-20,
+			1,
+			-136
+		)
+
+	scroll.Position =
+		UDim2.fromOffset(
+			10,
+			92
+		)
+
+	scroll.BackgroundColor3 =
+		Color3.fromRGB(
+			9,
+			6,
+			8
+		)
+
+	scroll.BackgroundTransparency =
+		0.08
+
+	scroll.BorderSizePixel =
+		0
+
+	scroll.ScrollBarThickness =
+		6
+
+	scroll.AutomaticCanvasSize =
+		Enum.AutomaticSize.Y
+
+	scroll.CanvasSize =
+		UDim2.new()
+
+	scroll.ZIndex =
+		101
+
+	scroll.Parent =
+		popup
+
+	local scrollCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	scrollCorner.CornerRadius =
+		UDim.new(
+			0,
+			4
+		)
+
+	scrollCorner.Parent =
+		scroll
+
+	local grid =
+		Instance.new(
+			"UIGridLayout"
+		)
+
+	grid.Name =
+		"FourColumnGrid"
+
+	grid.CellPadding =
+		UDim2.fromOffset(
+			6,
+			6
+		)
+
+	grid.CellSize =
+		UDim2.fromOffset(
+			120,
+			46
+		)
+
+	grid.FillDirection =
+		Enum.FillDirection.Horizontal
+
+	grid.FillDirectionMaxCells =
+		4
+
+	grid.HorizontalAlignment =
+		Enum.HorizontalAlignment.Left
+
+	grid.VerticalAlignment =
+		Enum.VerticalAlignment.Top
+
+	grid.SortOrder =
+		Enum.SortOrder.LayoutOrder
+
+	grid.Parent =
+		scroll
+
+	local padding =
+		Instance.new(
+			"UIPadding"
+		)
+
+	padding.PaddingTop =
+		UDim.new(
+			0,
+			8
+		)
+
+	padding.PaddingBottom =
+		UDim.new(
+			0,
+			8
+		)
+
+	padding.PaddingLeft =
+		UDim.new(
+			0,
+			8
+		)
+
+	padding.PaddingRight =
+		UDim.new(
+			0,
+			8
+		)
+
+	padding.Parent =
+		scroll
+
+	local status =
+		Instance.new(
+			"TextLabel"
+		)
+
+	status.Name =
+		"Status"
+
+	status.Size =
+		UDim2.new(
+			1,
+			-54,
+			0,
+			28
+		)
+
+	status.Position =
+		UDim2.new(
+			0,
+			10,
+			1,
+			-36
+		)
+
+	status.BackgroundTransparency =
+		1
+
+	status.Text =
+		"Open a fake trade, then choose a weapon."
+
+	status.TextColor3 =
+		Color3.fromRGB(
+			178,
+			150,
+			157
+		)
+
+	status.TextSize =
+		12
+
+	status.Font =
+		Enum.Font.Gotham
+
+	status.TextXAlignment =
+		Enum.TextXAlignment.Left
+
+	status.TextTruncate =
+		Enum.TextTruncate.AtEnd
+
+	status.ZIndex =
+		102
+
+	status.Parent =
+		popup
+
+	WeaponPackRuntime.ControllerUI.BotWeaponPickerStatus =
+		status
+
+	local resizeGrip =
+		Instance.new(
+			"TextButton"
+		)
+
+	resizeGrip.Name =
+		"ResizeGrip"
+
+	resizeGrip.Size =
+		UDim2.fromOffset(
+			34,
+			30
+		)
+
+	resizeGrip.Position =
+		UDim2.new(
+			1,
+			-38,
+			1,
+			-34
+		)
+
+	resizeGrip.BackgroundColor3 =
+		Color3.fromRGB(
+			30,
+			8,
+			13
+		)
+
+	resizeGrip.BorderSizePixel =
+		0
+
+	resizeGrip.Text =
+		"↘"
+
+	resizeGrip.TextColor3 =
+		Color3.fromRGB(
+			198,
+			31,
+			53
+		)
+
+	resizeGrip.TextSize =
+		18
+
+	resizeGrip.Font =
+		Enum.Font.GothamBold
+
+	resizeGrip.AutoButtonColor =
+		false
+
+	resizeGrip.ZIndex =
+		104
+
+	resizeGrip.Parent =
+		popup
+
+	local resizeCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	resizeCorner.CornerRadius =
+		UDim.new(
+			0,
+			3
+		)
+
+	resizeCorner.Parent =
+		resizeGrip
+
+	WeaponPackRuntime.ControllerUI.UpdateBotWeaponGrid =
+		function()
+			if not scroll.Parent then
+				return
+			end
+
+			-- Always keep exactly four weapon buttons across.
+			local usableWidth =
+				math.max(
+					320,
+					scroll.AbsoluteSize.X - 34
+				)
+
+			local cellWidth =
+				math.max(
+					72,
+					math.floor(
+						(usableWidth - 18) / 4
+					)
+				)
+
+			grid.CellSize =
+				UDim2.fromOffset(
+					cellWidth,
+					116
+				)
+		end
+
+	WeaponPackRuntime.ControllerUI.FilterBotWeaponCards =
+		function()
+			local query =
+				string.lower(
+					tostring(
+						searchBox.Text
+						or ""
+					)
+				)
+
+			query =
+				query:gsub(
+					"^%s+",
+					""
+				):gsub(
+					"%s+$",
+					""
+				)
+
+			local visibleCount =
+				0
+
+			for _, child in ipairs(
+				scroll:GetChildren()
+			) do
+				if child:GetAttribute(
+					"BAPBotWeaponCard"
+				) == true then
+
+					local searchText =
+						string.lower(
+							tostring(
+								child:GetAttribute(
+									"BAPWeaponSearchText"
+								)
+								or ""
+							)
+						)
+
+					local matches =
+						query == ""
+						or string.find(
+							searchText,
+							query,
+							1,
+							true
+						) ~= nil
+
+					child.Visible =
+						matches
+
+					if matches then
+						visibleCount +=
+							1
+					end
+				end
+			end
+
+			if query ~= "" then
+				status.Text =
+					("%d weapon%s found."):format(
+						visibleCount,
+						visibleCount == 1
+							and ""
+							or "s"
+					)
+
+				status.TextColor3 =
+					Color3.fromRGB(
+						178,
+						150,
+						157
+					)
+			end
+
+			scroll.CanvasPosition =
+				Vector2.new(
+					0,
+					0
+				)
+		end
+
+	searchBox:GetPropertyChangedSignal(
+		"Text"
+	):Connect(function()
+		if WeaponPackRuntime.ControllerUI.FilterBotWeaponCards then
+			WeaponPackRuntime.ControllerUI.FilterBotWeaponCards()
+		end
+	end)
+
+	WeaponPackRuntime.ControllerUI.BuildBotWeaponButtons =
+		function()
+			for _, child in ipairs(
+				scroll:GetChildren()
+			) do
+				if child:GetAttribute(
+					"BAPBotWeaponCard"
+				) == true then
+
+					child:Destroy()
+				end
+			end
+
+			if not WeaponPackRuntime.RealisticSpawner
+				or not WeaponPackRuntime.RealisticSpawner.LoadModules
+				or not WeaponPackRuntime.RealisticSpawner.LoadModules() then
+
+				status.Text =
+					"Could not load the Spawner weapon list."
+
+				status.TextColor3 =
+					Color3.fromRGB(
+						225,
+						95,
+						110
+					)
+
+				return
+			end
+
+			if not WeaponPackRuntime.FakeTrade
+				or not WeaponPackRuntime.FakeTrade.LoadModules
+				or not WeaponPackRuntime.FakeTrade.LoadModules() then
+
+				status.Text =
+					"Could not load MM2 item pictures."
+
+				status.TextColor3 =
+					Color3.fromRGB(
+						225,
+						95,
+						110
+					)
+
+				return
+			end
+
+			local sync =
+				WeaponPackRuntime.RealisticSpawner.Sync
+
+			if type(sync) ~= "table" then
+				status.Text =
+					"Spawner Sync is unavailable."
+
+				status.TextColor3 =
+					Color3.fromRGB(
+						225,
+						95,
+						110
+					)
+
+				return
+			end
+
+			local entries =
+				{}
+
+			local seen =
+				{}
+
+			local function getDisplayName(
+				itemId,
+				data
+			)
+				local displayName =
+					tostring(
+						data.ItemName
+						or data.DisplayName
+						or data.Name
+						or itemId
+					)
+
+				local chroma =
+					WeaponPackRuntime.RealisticSpawner.IsChromaItem(
+						itemId,
+						data
+					)
+
+				if chroma then
+					local normalized =
+						WeaponPackRuntime.RealisticSpawner.NormalizeItemText(
+							displayName
+						)
+
+					if string.sub(
+						normalized,
+						1,
+						6
+					) ~= "chroma" then
+
+						displayName =
+							"Chroma "
+							.. displayName
+					end
+				end
+
+				return displayName
+			end
+
+			local function collect(
+				container,
+				itemType
+			)
+				for itemId, data in pairs(
+					container or {}
+				) do
+					-- EXACTLY the same filter used by Realistic/Video Spawner.
+					if WeaponPackRuntime.RealisticSpawner.IsSpawnerRarity(
+							data,
+							itemId
+						)
+						and not WeaponPackRuntime.RealisticSpawner.IsExcludedItem(
+							itemId,
+							data
+						)
+						and not seen[
+							tostring(
+								itemId
+							)
+						] then
+
+						seen[
+							tostring(
+								itemId
+							)
+						] =
+							true
+
+						table.insert(
+							entries,
+							{
+								ItemID =
+									itemId,
+								ItemType =
+									itemType,
+								Data =
+									data,
+								DisplayName =
+									getDisplayName(
+										itemId,
+										data
+									),
+							}
+						)
+					end
+				end
+			end
+
+			-- Match the Spawner itself: Weapons first, then Item.
+			collect(
+				sync.Weapons,
+				"Weapons"
+			)
+
+			collect(
+				sync.Item,
+				"Item"
+			)
+
+			table.sort(
+				entries,
+				function(a, b)
+					local aName =
+						string.lower(
+							tostring(
+								a.DisplayName
+							)
+						)
+
+					local bName =
+						string.lower(
+							tostring(
+								b.DisplayName
+							)
+						)
+
+					if aName == bName then
+						return tostring(
+							a.ItemID
+						) < tostring(
+							b.ItemID
+						)
+					end
+
+					return aName < bName
+				end
+			)
+
+			local tradeModule =
+				WeaponPackRuntime.FakeTrade.TradeModule
+
+			local itemModule =
+				WeaponPackRuntime.FakeTrade.ItemModule
+
+			local slotTemplate =
+				tradeModule
+				and tradeModule.GUI
+				and tradeModule.GUI.TheirOffer
+				and tradeModule.GUI.TheirOffer:FindFirstChild(
+					"Container"
+				)
+				and tradeModule.GUI.TheirOffer.Container:FindFirstChild(
+					"NewItem1"
+				)
+
+			local function getExactItemImage(
+				entry
+			)
+				local data =
+					entry.Data or {}
+
+				-- Try MM2's own DisplayItem renderer first. This is the
+				-- most accurate source because it resolves the exact Sync entry.
+				if slotTemplate
+					and itemModule
+					and itemModule.DisplayItem then
+
+					local probe =
+						slotTemplate:Clone()
+
+					probe.Name =
+						"BAPImageProbe"
+
+					probe.Visible =
+						false
+
+					probe.Parent =
+						pickerGui
+
+					local itemData =
+						WeaponPackRuntime.FakeTrade.CopyItemData(
+							entry.ItemID,
+							entry.ItemType,
+							1
+						)
+
+					if itemData then
+						pcall(function()
+							itemModule.DisplayItem(
+								probe,
+								itemData
+							)
+						end)
+
+						local icon =
+							probe:FindFirstChild(
+								"Icon",
+								true
+							)
+
+						if icon
+							and (
+								icon:IsA(
+									"ImageLabel"
+								)
+								or icon:IsA(
+									"ImageButton"
+								)
+							)
+							and tostring(
+								icon.Image or ""
+							) ~= "" then
+
+							local image =
+								icon.Image
+
+							probe:Destroy()
+
+							return image
+						end
+					end
+
+					probe:Destroy()
+				end
+
+				-- Fallback for MM2 Sync builds that expose the icon directly.
+				for _, key in ipairs({
+					"Image",
+					"ImageId",
+					"ImageID",
+					"Icon",
+					"IconId",
+					"IconID",
+					"Texture",
+					"TextureId",
+					"TextureID",
+				}) do
+					local value =
+						data[key]
+
+					if value ~= nil then
+						local valueText =
+							tostring(
+								value
+							)
+
+						local id =
+							valueText:match(
+								"(%d+)"
+							)
+
+						if id then
+							return "rbxassetid://"
+								.. id
+						end
+					end
+				end
+
+				return ""
+			end
+
+			for index, entry in ipairs(
+				entries
+			) do
+				local card =
+					Instance.new(
+						"Frame"
+					)
+
+				card.Name =
+					"SpawnerWeapon_"
+					.. tostring(
+						index
+					)
+
+				card.LayoutOrder =
+					index
+
+				card.BackgroundColor3 =
+					Color3.fromRGB(
+						14,
+						7,
+						10
+					)
+
+				card.BorderSizePixel =
+					0
+
+				card.ZIndex =
+					103
+
+				card:SetAttribute(
+					"BAPBotWeaponCard",
+					true
+				)
+
+				card:SetAttribute(
+					"BAPWeaponSearchText",
+					string.lower(
+						tostring(
+							entry.DisplayName
+						)
+					)
+				)
+
+				card.Parent =
+					scroll
+
+				local cardCorner =
+					Instance.new(
+						"UICorner"
+					)
+
+				cardCorner.CornerRadius =
+					UDim.new(
+						0,
+						3
+					)
+
+				cardCorner.Parent =
+					card
+
+				local cardStroke =
+					Instance.new(
+						"UIStroke"
+					)
+
+				cardStroke.Color =
+					Color3.fromRGB(
+						105,
+						7,
+						22
+					)
+
+				cardStroke.Thickness =
+					1
+
+				cardStroke.Transparency =
+					0.1
+
+				cardStroke.Parent =
+					card
+
+				local icon =
+					Instance.new(
+						"ImageLabel"
+					)
+
+				icon.Name =
+					"Icon"
+
+				icon.Size =
+					UDim2.new(
+						1,
+						-12,
+						1,
+						-34
+					)
+
+				icon.Position =
+					UDim2.fromOffset(
+						6,
+						4
+					)
+
+				icon.BackgroundTransparency =
+					1
+
+				icon.Image =
+					getExactItemImage(
+						entry
+					)
+
+				icon.ScaleType =
+					Enum.ScaleType.Fit
+
+				icon.ZIndex =
+					104
+
+				icon.Parent =
+					card
+
+				local nameLabel =
+					Instance.new(
+						"TextLabel"
+					)
+
+				nameLabel.Name =
+					"WeaponName"
+
+				nameLabel.Size =
+					UDim2.new(
+						1,
+						-8,
+						0,
+						28
+					)
+
+				nameLabel.Position =
+					UDim2.new(
+						0,
+						4,
+						1,
+						-30
+					)
+
+				nameLabel.BackgroundTransparency =
+					1
+
+				nameLabel.Text =
+					entry.DisplayName
+
+				nameLabel.TextColor3 =
+					Color3.fromRGB(
+						240,
+						226,
+						230
+					)
+
+				nameLabel.TextSize =
+					10
+
+				nameLabel.TextWrapped =
+					true
+
+				nameLabel.Font =
+					Enum.Font.GothamBold
+
+				nameLabel.ZIndex =
+					105
+
+				nameLabel.Parent =
+					card
+
+				local sizeConstraint =
+					Instance.new(
+						"UITextSizeConstraint"
+					)
+
+				sizeConstraint.MinTextSize =
+					7
+
+				sizeConstraint.MaxTextSize =
+					10
+
+				sizeConstraint.Parent =
+					nameLabel
+
+				local clickButton =
+					Instance.new(
+						"TextButton"
+					)
+
+				clickButton.Name =
+					"Choose"
+
+				clickButton.Size =
+					UDim2.fromScale(
+						1,
+						1
+					)
+
+				clickButton.BackgroundTransparency =
+					1
+
+				clickButton.Text =
+					""
+
+				clickButton.AutoButtonColor =
+					false
+
+				clickButton.ZIndex =
+					106
+
+				clickButton.Parent =
+					card
+
+				clickButton.MouseButton1Click:Connect(function()
+					if not WeaponPackRuntime.FakeTrade
+						or not WeaponPackRuntime.FakeTrade.AddBotOfferWeaponById then
+
+						status.Text =
+							"Trade system is not ready yet."
+
+						status.TextColor3 =
+							Color3.fromRGB(
+								225,
+								95,
+								110
+							)
+
+						return
+					end
+
+					local ok,
+						message =
+						WeaponPackRuntime.FakeTrade.AddBotOfferWeaponById(
+							entry.ItemID,
+							entry.ItemType,
+							entry.DisplayName
+						)
+
+					if ok then
+						status.Text =
+							tostring(
+								entry.DisplayName
+							)
+							.. " added to bot offer."
+
+						status.TextColor3 =
+							Color3.fromRGB(
+								116,
+								220,
+								145
+							)
+					else
+						status.Text =
+							tostring(
+								message
+								or "Could not add weapon."
+							)
+
+						status.TextColor3 =
+							Color3.fromRGB(
+								225,
+								95,
+								110
+							)
+					end
+				end)
+			end
+
+			status.Text =
+				("Loaded %d Spawner weapons."):format(
+					#entries
+				)
+
+			status.TextColor3 =
+				Color3.fromRGB(
+					178,
+					150,
+					157
+				)
+
+			task.defer(function()
+				WeaponPackRuntime.ControllerUI.UpdateBotWeaponGrid()
+
+				if WeaponPackRuntime.ControllerUI.FilterBotWeaponCards then
+					WeaponPackRuntime.ControllerUI.FilterBotWeaponCards()
+				end
+			end)
+		end
+
+	scroll:GetPropertyChangedSignal(
+		"AbsoluteSize"
+	):Connect(function()
+		WeaponPackRuntime.ControllerUI.UpdateBotWeaponGrid()
+	end)
+
+	closeButton.MouseButton1Click:Connect(function()
+		popup.Visible =
+			false
+	end)
+
+	WeaponPackRuntime.ControllerUI.BotWeaponsButton.MouseButton1Click:Connect(function()
+		popup.Visible =
+			not popup.Visible
+
+		if popup.Visible then
+			status.Text =
+				"Loading Spawner weapons..."
+
+			status.TextColor3 =
+				Color3.fromRGB(
+					178,
+					150,
+					157
+				)
+
+			task.defer(function()
+				WeaponPackRuntime.ControllerUI.BuildBotWeaponButtons()
+				WeaponPackRuntime.ControllerUI.UpdateBotWeaponGrid()
+			end)
+		end
+	end)
+
+	-- Drag from the title/header area.
+	WeaponPackRuntime.ControllerUI.BotWeaponPopupDragging =
+		false
+
+	WeaponPackRuntime.ControllerUI.BotWeaponPopupDragStart =
+		nil
+
+	WeaponPackRuntime.ControllerUI.BotWeaponPopupStartPosition =
+		nil
+
+	header.InputBegan:Connect(function(input)
+		if input.UserInputType
+				== Enum.UserInputType.MouseButton1
+			or input.UserInputType
+				== Enum.UserInputType.Touch then
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupDragging =
+				true
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupDragStart =
+				input.Position
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupStartPosition =
+				popup.Position
+		end
+	end)
+
+	-- Resize from the bottom-right grip.
+	WeaponPackRuntime.ControllerUI.BotWeaponPopupResizing =
+		false
+
+	WeaponPackRuntime.ControllerUI.BotWeaponPopupResizeStart =
+		nil
+
+	WeaponPackRuntime.ControllerUI.BotWeaponPopupStartSize =
+		nil
+
+	resizeGrip.InputBegan:Connect(function(input)
+		if input.UserInputType
+				== Enum.UserInputType.MouseButton1
+			or input.UserInputType
+				== Enum.UserInputType.Touch then
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupResizing =
+				true
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupResizeStart =
+				input.Position
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupStartSize =
+				popup.AbsoluteSize
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if WeaponPackRuntime.ControllerUI.BotWeaponPopupDragging
+			and (
+				input.UserInputType
+					== Enum.UserInputType.MouseMovement
+				or input.UserInputType
+					== Enum.UserInputType.Touch
+			) then
+
+			local delta =
+				input.Position
+				- WeaponPackRuntime.ControllerUI.BotWeaponPopupDragStart
+
+			local startPosition =
+				WeaponPackRuntime.ControllerUI.BotWeaponPopupStartPosition
+
+			popup.Position =
+				UDim2.new(
+					startPosition.X.Scale,
+					startPosition.X.Offset + delta.X,
+					startPosition.Y.Scale,
+					startPosition.Y.Offset + delta.Y
+				)
+		end
+
+		if WeaponPackRuntime.ControllerUI.BotWeaponPopupResizing
+			and (
+				input.UserInputType
+					== Enum.UserInputType.MouseMovement
+				or input.UserInputType
+					== Enum.UserInputType.Touch
+			) then
+
+			local delta =
+				input.Position
+				- WeaponPackRuntime.ControllerUI.BotWeaponPopupResizeStart
+
+			local startSize =
+				WeaponPackRuntime.ControllerUI.BotWeaponPopupStartSize
+
+			local viewport =
+				workspace.CurrentCamera
+				and workspace.CurrentCamera.ViewportSize
+				or Vector2.new(
+					1920,
+					1080
+				)
+
+			local newWidth =
+				math.clamp(
+					startSize.X + delta.X,
+					390,
+					math.max(
+						390,
+						viewport.X - 40
+					)
+				)
+
+			local newHeight =
+				math.clamp(
+					startSize.Y + delta.Y,
+					280,
+					math.max(
+						280,
+						viewport.Y - 40
+					)
+				)
+
+			popup.Size =
+				UDim2.fromOffset(
+					newWidth,
+					newHeight
+				)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType
+				== Enum.UserInputType.MouseButton1
+			or input.UserInputType
+				== Enum.UserInputType.Touch then
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupDragging =
+				false
+
+			WeaponPackRuntime.ControllerUI.BotWeaponPopupResizing =
+				false
+		end
+	end)
+end
+
+WeaponPackRuntime.ControllerUI.BuildBotWeaponPicker()
 
 --------------------------------------------------
 -- FAKE TRADE
@@ -3785,6 +5551,11 @@ WeaponPackRuntime.FakeTrade.GuardSequence = 0
 WeaponPackRuntime.FakeTrade.GuardConnections = {}
 WeaponPackRuntime.FakeTrade.SearchConnection = nil
 WeaponPackRuntime.FakeTrade.CurrentFakeName = "RandomPlayer"
+WeaponPackRuntime.FakeTrade.RequestActive = false
+WeaponPackRuntime.FakeTrade.PendingUsername = nil
+WeaponPackRuntime.FakeTrade.RequestGui = nil
+WeaponPackRuntime.FakeTrade.RequestConnections = {}
+WeaponPackRuntime.FakeTrade.RequestSequence = 0
 
 WeaponPackRuntime.FakeTrade.FakeNames = {
 	"XKylie_2010",
@@ -3929,6 +5700,406 @@ WeaponPackRuntime.FakeTrade.PickFakeName = function()
 		or "RandomPlayer"
 
 	return WeaponPackRuntime.FakeTrade.CurrentFakeName
+end
+
+--------------------------------------------------
+-- BOT-SIDE FAKE OFFER
+-- Resolves one of WEAPON_LIST's display names to MM2's current Sync entry,
+-- then draws it on TheirOffer without touching any real server inventory.
+--------------------------------------------------
+
+WeaponPackRuntime.FakeTrade.ResolveBotWeapon = function(wantedName)
+	if not WeaponPackRuntime.FakeTrade.LoadModules() then
+		return nil,
+			nil,
+			nil
+	end
+
+	local sync =
+		WeaponPackRuntime.FakeTrade.Sync
+
+	if type(sync) ~= "table" then
+		return nil,
+			nil,
+			nil
+	end
+
+	local wantedText =
+		normalizeWeaponName(
+			wantedName
+		)
+
+	local wantedChroma =
+		string.sub(
+			wantedText,
+			1,
+			6
+		) == "chroma"
+
+	local wantedBase =
+		wantedChroma
+		and string.sub(
+			wantedText,
+			7
+		)
+		or wantedText
+
+	local aliases =
+		WEAPON_ALIASES[
+			wantedName
+		]
+		or {
+			wantedName,
+		}
+
+	local bestItemId =
+		nil
+
+	local bestItemType =
+		nil
+
+	local bestData =
+		nil
+
+	local bestScore =
+		-math.huge
+
+	local function scoreContainer(container, itemType)
+		if type(container) ~= "table" then
+			return
+		end
+
+		for itemId, data in pairs(
+			container
+		) do
+			if type(data) == "table" then
+				local itemIdText =
+					normalizeWeaponName(
+						itemId
+					)
+
+				local displayText =
+					normalizeWeaponName(
+						data.ItemName
+						or data.DisplayName
+						or data.Name
+						or data.WeaponName
+						or ""
+					)
+
+				local candidateChroma =
+					data.Chroma == true
+					or data.IsChroma == true
+					or string.sub(
+						itemIdText,
+						1,
+						6
+					) == "chroma"
+					or string.sub(
+						displayText,
+						1,
+						6
+					) == "chroma"
+
+				local candidateScore =
+					-math.huge
+
+				for _, alias in ipairs(
+					aliases
+				) do
+					local aliasText =
+						normalizeWeaponName(
+							alias
+						)
+
+					local aliasBase =
+						string.sub(
+							aliasText,
+							1,
+							6
+						) == "chroma"
+						and string.sub(
+							aliasText,
+							7
+						)
+						or aliasText
+
+					local idBase =
+						string.sub(
+							itemIdText,
+							1,
+							6
+						) == "chroma"
+						and string.sub(
+							itemIdText,
+							7
+						)
+						or itemIdText
+
+					local displayBase =
+						string.sub(
+							displayText,
+							1,
+							6
+						) == "chroma"
+						and string.sub(
+							displayText,
+							7
+						)
+						or displayText
+
+					if idBase == aliasBase
+						or displayBase == aliasBase
+						or idBase == wantedBase
+						or displayBase == wantedBase then
+
+						local score =
+							100
+
+						if itemIdText == wantedText
+							or displayText == wantedText then
+
+							score +=
+								100
+						end
+
+						if candidateChroma
+							== wantedChroma then
+
+							score +=
+								150
+						else
+							score -=
+								400
+						end
+
+						if itemType == "Weapons" then
+							score +=
+								10
+						end
+
+						if score > candidateScore then
+							candidateScore =
+								score
+						end
+					end
+				end
+
+				if candidateScore > bestScore then
+					bestScore =
+						candidateScore
+
+					bestItemId =
+						itemId
+
+					bestItemType =
+						itemType
+
+					bestData =
+						data
+				end
+			end
+		end
+	end
+
+	scoreContainer(
+		sync.Weapons,
+		"Weapons"
+	)
+
+	scoreContainer(
+		sync.Item,
+		"Item"
+	)
+
+	if bestScore <= 0 then
+		return nil,
+			nil,
+			nil
+	end
+
+	return bestItemId,
+		bestItemType,
+		bestData
+end
+
+WeaponPackRuntime.FakeTrade.AddBotOfferWeapon = function(wantedName)
+	if not WeaponPackRuntime.FakeTrade.Active then
+		return false,
+			"Open/accept a fake trade first."
+	end
+
+	local itemId,
+		itemType =
+		WeaponPackRuntime.FakeTrade.ResolveBotWeapon(
+			wantedName
+		)
+
+	if not itemId
+		or not itemType then
+
+		return false,
+			"Weapon not found in this MM2 client: "
+			.. tostring(
+				wantedName
+			)
+	end
+
+	-- Clicking the same weapon again stacks its amount in the same slot.
+	for _, offer in ipairs(
+		WeaponPackRuntime.FakeTrade.TheirOffer
+	) do
+		if offer.ItemID == itemId
+			and offer.ItemType == itemType then
+
+			offer.Amount =
+				(tonumber(
+					offer.Amount
+				) or 1)
+				+ 1
+
+			WeaponPackRuntime.FakeTrade.RedrawLocalTrade()
+
+			WeaponPackRuntime.FakeTrade.StartAcceptCooldown(
+				6
+			)
+
+			return true,
+				wantedName
+		end
+	end
+
+	-- MM2's visible offer has four slots.
+	if #WeaponPackRuntime.FakeTrade.TheirOffer >= 4 then
+		return false,
+			"Bot offer is full (4 slots)."
+	end
+
+	table.insert(
+		WeaponPackRuntime.FakeTrade.TheirOffer,
+		{
+			ItemID =
+				itemId,
+			ItemType =
+				itemType,
+			Amount =
+				1,
+		}
+	)
+
+	WeaponPackRuntime.FakeTrade.RedrawLocalTrade()
+
+	WeaponPackRuntime.FakeTrade.StartAcceptCooldown(
+		6
+	)
+
+	return true,
+		wantedName
+end
+
+WeaponPackRuntime.FakeTrade.AddBotOfferWeaponById = function(
+	itemId,
+	itemType,
+	displayName
+)
+	if not WeaponPackRuntime.FakeTrade.Active then
+		return false,
+			"Open/accept a fake trade first."
+	end
+
+	if not WeaponPackRuntime.FakeTrade.LoadModules() then
+		return false,
+			"Trade modules are not ready."
+	end
+
+	local sync =
+		WeaponPackRuntime.FakeTrade.Sync
+
+	local data =
+		sync
+		and sync[itemType]
+		and sync[itemType][itemId]
+
+	if type(data) ~= "table" then
+		return false,
+			"That exact weapon is no longer available."
+	end
+
+	-- Enforce the user's rule: the picker may add ONLY items that the
+	-- Spawner itself would include.
+	if not WeaponPackRuntime.RealisticSpawner.IsSpawnerRarity(
+			data,
+			itemId
+		)
+		or WeaponPackRuntime.RealisticSpawner.IsExcludedItem(
+			itemId,
+			data
+		) then
+
+		return false,
+			"That item is not part of the Spawner list."
+	end
+
+	for _, offer in ipairs(
+		WeaponPackRuntime.FakeTrade.TheirOffer
+	) do
+		if offer.ItemID == itemId
+			and offer.ItemType == itemType then
+
+			offer.Amount =
+				(tonumber(
+					offer.Amount
+				) or 1)
+				+ 1
+
+			WeaponPackRuntime.FakeTrade.RedrawLocalTrade()
+
+			WeaponPackRuntime.FakeTrade.StartAcceptCooldown(
+				6
+			)
+
+			return true,
+				displayName
+				or tostring(
+					data.ItemName
+					or data.DisplayName
+					or data.Name
+					or itemId
+				)
+		end
+	end
+
+	if #WeaponPackRuntime.FakeTrade.TheirOffer >= 4 then
+		return false,
+			"Bot offer is full (4 slots)."
+	end
+
+	table.insert(
+		WeaponPackRuntime.FakeTrade.TheirOffer,
+		{
+			ItemID =
+				itemId,
+			ItemType =
+				itemType,
+			Amount =
+				1,
+		}
+	)
+
+	WeaponPackRuntime.FakeTrade.RedrawLocalTrade()
+
+	WeaponPackRuntime.FakeTrade.StartAcceptCooldown(
+		6
+	)
+
+	return true,
+		displayName
+		or tostring(
+			data.ItemName
+			or data.DisplayName
+			or data.Name
+			or itemId
+		)
 end
 
 WeaponPackRuntime.FakeTrade.CleanupOverlays = function()
@@ -4368,17 +6539,19 @@ WeaponPackRuntime.FakeTrade.SetAcceptState = function(mode)
 end
 
 WeaponPackRuntime.FakeTrade.HandleAcceptClick = function()
-	if #WeaponPackRuntime.FakeTrade.LocalOffer == 0 then
+	local hasAnyOffer =
+		#WeaponPackRuntime.FakeTrade.LocalOffer > 0
+		or #WeaponPackRuntime.FakeTrade.TheirOffer > 0
+
+	-- MM2 allows a one-sided trade/gift. If the bot is giving an item,
+	-- the local player does NOT need to add anything before accepting.
+	if not hasAnyOffer then
 		return
 	end
 
-	-- The fake other player must accept first.
-	-- After the 6-second cooldown ends, their acceptance happens
-	-- after a randomized 1.0-1.5 second delay.
-	if not WeaponPackRuntime.FakeTrade.OtherAccepted then
-		return
-	end
-
+	-- As soon as MM2's Accept state is green/enabled, allow the
+	-- local player to click it immediately. The other side no longer
+	-- has to reach its accepted state first.
 	if WeaponPackRuntime.FakeTrade.LocalAcceptMode
 			== "Accept"
 		and time()
@@ -4496,6 +6669,7 @@ WeaponPackRuntime.FakeTrade.ApplyNativeAcceptVisual = function()
 
 	local hasOffer =
 		#WeaponPackRuntime.FakeTrade.LocalOffer > 0
+		or #WeaponPackRuntime.FakeTrade.TheirOffer > 0
 
 	local ready =
 		hasOffer
@@ -5140,7 +7314,10 @@ WeaponPackRuntime.FakeTrade.StartAcceptCooldown = function(seconds)
 						or not WeaponPackRuntime.FakeTrade.Active
 						or WeaponPackRuntime.FakeTrade.LocalAcceptMode
 							~= "Accept"
-						or #WeaponPackRuntime.FakeTrade.LocalOffer == 0 then
+						or (
+							#WeaponPackRuntime.FakeTrade.LocalOffer == 0
+							and #WeaponPackRuntime.FakeTrade.TheirOffer == 0
+						) then
 
 						return
 					end
@@ -5992,6 +8169,263 @@ WeaponPackRuntime.FakeTrade.StopGuard = function()
 	end
 end
 
+--------------------------------------------------
+-- 1:1-STYLE INCOMING TRADE REQUEST
+-- Uses a clone of MM2's real TradeRequest UI so the
+-- request looks like the real game but does not send
+-- or accept any actual server trade request.
+--------------------------------------------------
+
+WeaponPackRuntime.FakeTrade.CleanupIncomingRequest = function()
+	WeaponPackRuntime.FakeTrade.RequestSequence += 1
+
+	for _, connection in ipairs(
+		WeaponPackRuntime.FakeTrade.RequestConnections
+	) do
+		pcall(function()
+			connection:Disconnect()
+		end)
+	end
+
+	table.clear(
+		WeaponPackRuntime.FakeTrade.RequestConnections
+	)
+
+	if WeaponPackRuntime.FakeTrade.RequestGui then
+		pcall(function()
+			WeaponPackRuntime.FakeTrade.RequestGui:Destroy()
+		end)
+	end
+
+	WeaponPackRuntime.FakeTrade.RequestGui = nil
+	WeaponPackRuntime.FakeTrade.RequestActive = false
+	WeaponPackRuntime.FakeTrade.PendingUsername = nil
+end
+
+WeaponPackRuntime.FakeTrade.GetTradeRequestTemplate = function()
+	local mainGui =
+		player.PlayerGui:FindFirstChild(
+			"MainGUI"
+		)
+
+	local gameFrame =
+		mainGui
+		and mainGui:FindFirstChild(
+			"Game"
+		)
+
+	local leaderboard =
+		gameFrame
+		and gameFrame:FindFirstChild(
+			"Leaderboard"
+		)
+
+	local container =
+		leaderboard
+		and leaderboard:FindFirstChild(
+			"Container"
+		)
+
+	return container
+		and container:FindFirstChild(
+			"TradeRequest"
+		)
+		or nil
+end
+
+WeaponPackRuntime.FakeTrade.ShowIncomingRequest = function(username)
+	if WeaponPackRuntime.FakeTrade.Active
+		or WeaponPackRuntime.FakeTrade.RequestActive then
+
+		return false
+	end
+
+	if not WeaponPackRuntime.FakeTrade.LoadModules() then
+		return false
+	end
+
+	username = tostring(username or "")
+	username = username:gsub("^%s+", "")
+	username = username:gsub("%s+$", "")
+
+	if username == "" then
+		return false
+	end
+
+	if #username > 20 then
+		username = string.sub(
+			username,
+			1,
+			20
+		)
+	end
+
+	local template =
+		WeaponPackRuntime.FakeTrade.GetTradeRequestTemplate()
+
+	if not template
+		or not template.Parent then
+
+		warn(
+			"[BAP Trade] MM2 TradeRequest UI was not found."
+		)
+
+		return false
+	end
+
+	-- Remove an old clone if the script was re-executed.
+	for _, child in ipairs(
+		template.Parent:GetChildren()
+	) do
+		if child.Name == "BAPFakeTradeRequest" then
+			pcall(function()
+				child:Destroy()
+			end)
+		end
+	end
+
+	local requestGui =
+		template:Clone()
+
+	requestGui.Name =
+		"BAPFakeTradeRequest"
+
+	-- A cloned real UI should contain no running logic of its own.
+	for _, descendant in ipairs(
+		requestGui:GetDescendants()
+	) do
+		if descendant:IsA("LocalScript")
+			or descendant:IsA("ModuleScript")
+			or descendant:IsA("Script") then
+
+			descendant:Destroy()
+		end
+	end
+
+	requestGui.Parent =
+		template.Parent
+
+	requestGui.Visible =
+		true
+
+	local receiving =
+		requestGui:FindFirstChild(
+			"ReceivingRequest"
+		)
+
+	local sending =
+		requestGui:FindFirstChild(
+			"SendingRequest"
+		)
+
+	if not receiving
+		or not receiving:FindFirstChild(
+			"Accept"
+		)
+		or not receiving:FindFirstChild(
+			"Decline"
+		)
+		or not receiving:FindFirstChild(
+			"Username"
+		) then
+
+		requestGui:Destroy()
+
+		warn(
+			"[BAP Trade] Incoming request controls were not found."
+		)
+
+		return false
+	end
+
+	receiving.Visible =
+		true
+
+	if sending then
+		sending.Visible =
+			false
+	end
+
+	receiving.Username.Text =
+		username
+
+	WeaponPackRuntime.FakeTrade.CurrentFakeName =
+		username
+
+	WeaponPackRuntime.FakeTrade.PendingUsername =
+		username
+
+	WeaponPackRuntime.FakeTrade.RequestGui =
+		requestGui
+
+	WeaponPackRuntime.FakeTrade.RequestActive =
+		true
+
+	WeaponPackRuntime.FakeTrade.RequestSequence += 1
+
+	local sequence =
+		WeaponPackRuntime.FakeTrade.RequestSequence
+
+	local acceptButton =
+		receiving.Accept
+
+	local declineButton =
+		receiving.Decline
+
+	table.insert(
+		WeaponPackRuntime.FakeTrade.RequestConnections,
+		acceptButton.MouseButton1Click:Connect(function()
+			if not WeaponPackRuntime.FakeTrade.RequestActive
+				or sequence
+					~= WeaponPackRuntime.FakeTrade.RequestSequence then
+
+				return
+			end
+
+			local acceptedUsername =
+				WeaponPackRuntime.FakeTrade.PendingUsername
+				or username
+
+			-- No delay: accepting the incoming request immediately
+			-- closes it and opens the trade window.
+			if not WeaponPackRuntime.FakeTrade.RequestActive
+				or sequence
+					~= WeaponPackRuntime.FakeTrade.RequestSequence then
+
+				return
+			end
+
+			WeaponPackRuntime.FakeTrade.CleanupIncomingRequest()
+
+			if not WeaponPackRuntime.FakeTrade.Active then
+				WeaponPackRuntime.FakeTrade.OpenTradeWindow(
+					acceptedUsername
+				)
+			end
+		end)
+	)
+
+	table.insert(
+		WeaponPackRuntime.FakeTrade.RequestConnections,
+		declineButton.MouseButton1Click:Connect(function()
+			if not WeaponPackRuntime.FakeTrade.RequestActive
+				or sequence
+					~= WeaponPackRuntime.FakeTrade.RequestSequence then
+
+				return
+			end
+
+			WeaponPackRuntime.FakeTrade.CleanupIncomingRequest()
+
+			if WeaponPackRuntime.FakeTrade.Enabled then
+				WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
+			end
+		end)
+	)
+
+	return true
+end
+
 WeaponPackRuntime.FakeTrade.ScheduleNextTrade = function()
 	WeaponPackRuntime.FakeTrade.ReopenSequence =
 		(WeaponPackRuntime.FakeTrade.ReopenSequence or 0)
@@ -6007,6 +8441,7 @@ WeaponPackRuntime.FakeTrade.ScheduleNextTrade = function()
 					~= WeaponPackRuntime.FakeTrade.ReopenSequence
 				or not WeaponPackRuntime.FakeTrade.Enabled
 				or WeaponPackRuntime.FakeTrade.Active
+				or WeaponPackRuntime.FakeTrade.RequestActive
 				or not WeaponPackRuntime.ControllerUI
 				or not WeaponPackRuntime.ControllerUI.AutoTradeButton
 				or not WeaponPackRuntime.ControllerUI.AutoTradeButton.Parent then
@@ -6020,6 +8455,10 @@ WeaponPackRuntime.FakeTrade.ScheduleNextTrade = function()
 end
 
 WeaponPackRuntime.FakeTrade.Close = function(restoreOffer)
+	if WeaponPackRuntime.FakeTrade.RequestActive then
+		WeaponPackRuntime.FakeTrade.CleanupIncomingRequest()
+	end
+
 	if not WeaponPackRuntime.FakeTrade.ModulesLoaded then
 		return
 	end
@@ -6086,15 +8525,790 @@ WeaponPackRuntime.FakeTrade.Close = function(restoreOffer)
 	)
 end
 
+--------------------------------------------------
+-- POST-TRADE CLAIM POPUP
+-- Only appears when the bot actually gave at least one item.
+--------------------------------------------------
+
+WeaponPackRuntime.FakeTrade.DestroyClaimPopup = function()
+	local playerGui =
+		player:FindFirstChild(
+			"PlayerGui"
+		)
+
+	local existing =
+		playerGui
+		and playerGui:FindFirstChild(
+			"BAPFakeTradeClaimGui"
+		)
+
+	if existing then
+		existing:Destroy()
+	end
+
+	WeaponPackRuntime.FakeTrade.ClaimPopup =
+		nil
+end
+
+WeaponPackRuntime.FakeTrade.ApplyReceivedItems = function(receivedOffers)
+	if type(receivedOffers) ~= "table" then
+		return
+	end
+
+	for _, offer in ipairs(
+		receivedOffers
+	) do
+		local amount =
+			math.max(
+				1,
+				math.floor(
+					tonumber(
+						offer.Amount
+					) or 1
+				)
+			)
+
+		local owned =
+			WeaponPackRuntime.FakeTrade.GetOwnedTable(
+				offer.ItemType
+			)
+
+		local current =
+			owned
+			and tonumber(
+				owned[
+					offer.ItemID
+				]
+			)
+			or 0
+
+		if WeaponPackRuntime.RealisticSpawner
+			and WeaponPackRuntime.RealisticSpawner.SetFakeInventoryAmount then
+
+			-- Use the CURRENT visible amount as the base. This preserves
+			-- real quantities while still letting DELETE ALL restore them.
+			WeaponPackRuntime.RealisticSpawner.SetFakeInventoryAmount(
+				offer.ItemID,
+				offer.ItemType,
+				current + amount
+			)
+		elseif owned then
+			owned[
+				offer.ItemID
+			] =
+				current + amount
+		end
+	end
+
+	if WeaponPackRuntime.RealisticSpawner
+		and WeaponPackRuntime.RealisticSpawner.RefreshMainInventoryNow then
+
+		task.defer(
+			WeaponPackRuntime.RealisticSpawner.RefreshMainInventoryNow
+		)
+	end
+end
+
+WeaponPackRuntime.FakeTrade.ShowClaimPopup = function(receivedOffers)
+	if type(receivedOffers) ~= "table"
+		or #receivedOffers == 0 then
+
+		WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
+		return
+	end
+
+	WeaponPackRuntime.FakeTrade.DestroyClaimPopup()
+
+	local playerGui =
+		player:WaitForChild(
+			"PlayerGui"
+		)
+
+	local crossPlatform =
+		playerGui:FindFirstChild(
+			"CrossPlatform"
+		)
+
+	local newItemRoot =
+		crossPlatform
+		and crossPlatform:FindFirstChild(
+			"NewItem"
+		)
+
+	local nativeMedium =
+		newItemRoot
+		and newItemRoot:FindFirstChild(
+			"Medium"
+		)
+
+	local nativeAnimation =
+		newItemRoot
+		and newItemRoot:FindFirstChild(
+			"Animation"
+		)
+
+	if not nativeMedium then
+		warn(
+			"[BAP FakeTrade] MM2 native claim template CrossPlatform.NewItem.Medium was not found."
+		)
+
+		-- Do not lose the received items if MM2 changes the GUI.
+		WeaponPackRuntime.FakeTrade.ApplyReceivedItems(
+			receivedOffers
+		)
+
+		WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
+		return
+	end
+
+	-- Clone MM2's REAL claim frame. This preserves the game's exact
+	-- background, sizing, Starburst, item-card layout and Claim button.
+	local claimGui =
+		Instance.new(
+			"ScreenGui"
+		)
+
+	claimGui.Name =
+		"BAPFakeTradeClaimGui"
+
+	claimGui.ResetOnSpawn =
+		false
+
+	claimGui.IgnoreGuiInset =
+		true
+
+	claimGui.DisplayOrder =
+		120
+
+	claimGui.ZIndexBehavior =
+		Enum.ZIndexBehavior.Sibling
+
+	claimGui.Parent =
+		playerGui
+
+	WeaponPackRuntime.FakeTrade.ClaimPopup =
+		claimGui
+
+	local medium =
+		nativeMedium:Clone()
+
+	medium.Name =
+		"Medium"
+
+	medium.Visible =
+		true
+
+	medium.Parent =
+		claimGui
+
+	-- The real MM2 claim flow has a separate NewItem.Animation layer.
+	-- Clone it too so the post-claim fly-to-inventory animation uses
+	-- the same GUI structure as the recorded game.
+	local animationLayer
+
+	if nativeAnimation then
+		animationLayer =
+			nativeAnimation:Clone()
+
+		animationLayer.Name =
+			"Animation"
+
+		animationLayer.Visible =
+			true
+
+		for _, child in ipairs(
+			animationLayer:GetChildren()
+		) do
+			child:Destroy()
+		end
+
+		animationLayer.Parent =
+			claimGui
+	else
+		animationLayer =
+			Instance.new(
+				"Frame"
+			)
+
+		animationLayer.Name =
+			"Animation"
+
+		animationLayer.Size =
+			UDim2.fromScale(
+				1,
+				1
+			)
+
+		animationLayer.Position =
+			UDim2.fromOffset(
+				0,
+				0
+			)
+
+		animationLayer.BackgroundTransparency =
+			1
+
+		animationLayer.BorderSizePixel =
+			0
+
+		animationLayer.ZIndex =
+			150
+
+		animationLayer.Parent =
+			claimGui
+	end
+
+	local container =
+		medium:FindFirstChild(
+			"Container"
+		)
+
+	local claimButton =
+		container
+		and container:FindFirstChild(
+			"Claim"
+		)
+
+	local itemFrame =
+		container
+		and container:FindFirstChild(
+			"NewItem"
+		)
+
+	local starburst =
+		container
+		and container:FindFirstChild(
+			"Starburst"
+		)
+
+	if not container
+		or not claimButton
+		or not claimButton:IsA(
+			"GuiButton"
+		)
+		or not itemFrame then
+
+		claimGui:Destroy()
+
+		WeaponPackRuntime.FakeTrade.ClaimPopup =
+			nil
+
+		warn(
+			"[BAP FakeTrade] MM2 native claim template structure changed."
+		)
+
+		WeaponPackRuntime.FakeTrade.ApplyReceivedItems(
+			receivedOffers
+		)
+
+		WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
+		return
+	end
+
+	-- The recorder showed the real trade claim title is blank.
+	local title =
+		container:FindFirstChild(
+			"Title"
+		)
+
+	if title
+		and title:IsA(
+			"TextLabel"
+		) then
+
+		title.Text =
+			""
+	end
+
+	claimButton.Visible =
+		true
+
+	if claimButton:IsA(
+		"TextButton"
+	) then
+		claimButton.Text =
+			"Claim"
+	end
+
+	local robuxIcon =
+		claimButton:FindFirstChild(
+			"ImageLabel"
+		)
+
+	if robuxIcon
+		and robuxIcon:IsA(
+			"GuiObject"
+		) then
+
+		robuxIcon.Visible =
+			false
+	end
+
+	local currentIndex =
+		1
+
+	local claiming =
+		false
+
+	local function getInventoryAnimationTarget()
+		local mainGui =
+			playerGui:FindFirstChild(
+				"MainGUI"
+			)
+
+		local gameFrame =
+			mainGui
+			and mainGui:FindFirstChild(
+				"Game"
+			)
+
+		local dock =
+			gameFrame
+			and gameFrame:FindFirstChild(
+				"Dock"
+			)
+
+		local inventory =
+			dock
+			and dock:FindFirstChild(
+				"Inventory"
+			)
+
+		local target =
+			inventory
+			and inventory:FindFirstChild(
+				"AnimationTarget"
+			)
+
+		return target,
+			inventory
+	end
+
+	local function playClaimFlyAnimation()
+		local itemContainer =
+			itemFrame:FindFirstChild(
+				"Container"
+			)
+
+		local sourceIcon =
+			itemContainer
+			and itemContainer:FindFirstChild(
+				"Icon"
+			)
+
+		if not sourceIcon
+			or not (
+				sourceIcon:IsA(
+					"ImageLabel"
+				)
+				or sourceIcon:IsA(
+					"ImageButton"
+				)
+			) then
+
+			return nil
+		end
+
+		-- Capture the exact on-screen item location BEFORE hiding Medium.
+		local sourcePosition =
+			sourceIcon.AbsolutePosition
+
+		local sourceSize =
+			sourceIcon.AbsoluteSize
+
+		local animationOrigin =
+			animationLayer.AbsolutePosition
+
+		local flyIcon =
+			Instance.new(
+				"ImageLabel"
+			)
+
+		flyIcon.Name =
+			"ItemIcon"
+
+		flyIcon.AnchorPoint =
+			Vector2.zero
+
+		flyIcon.BackgroundTransparency =
+			1
+
+		flyIcon.BorderSizePixel =
+			0
+
+		flyIcon.Image =
+			sourceIcon.Image
+
+		flyIcon.ImageColor3 =
+			sourceIcon.ImageColor3
+
+		flyIcon.ImageTransparency =
+			sourceIcon.ImageTransparency
+
+		flyIcon.ScaleType =
+			sourceIcon.ScaleType
+
+		flyIcon.Size =
+			UDim2.fromOffset(
+				math.max(
+					1,
+					math.floor(
+						sourceSize.X + 0.5
+					)
+				),
+				math.max(
+					1,
+					math.floor(
+						sourceSize.Y + 0.5
+					)
+				)
+			)
+
+		flyIcon.Position =
+			UDim2.fromOffset(
+				math.floor(
+					sourcePosition.X
+					- animationOrigin.X
+					+ 0.5
+				),
+				math.floor(
+					sourcePosition.Y
+					- animationOrigin.Y
+					+ 0.5
+				)
+			)
+
+		flyIcon.ZIndex =
+			200
+
+		flyIcon.Parent =
+			animationLayer
+
+		local aspect =
+			Instance.new(
+				"UIAspectRatioConstraint"
+			)
+
+		aspect.AspectRatio =
+			sourceSize.Y > 0
+			and (
+				sourceSize.X
+				/ sourceSize.Y
+			)
+			or 1
+
+		aspect.Parent =
+			flyIcon
+
+		local target,
+			inventory =
+			getInventoryAnimationTarget()
+
+		local destination =
+			Vector2.new(
+				30,
+				378
+			)
+
+		if target
+			and target:IsA(
+				"GuiObject"
+			) then
+
+			-- The recording ended at +13,+23 relative to MM2's
+			-- Inventory.AnimationTarget.
+			destination =
+				target.AbsolutePosition
+				+ Vector2.new(
+					13,
+					23
+				)
+		elseif inventory
+			and inventory:IsA(
+				"GuiObject"
+			) then
+
+			destination =
+				inventory.AbsolutePosition
+				+ Vector2.new(
+					12,
+					8
+				)
+		end
+
+		destination -=
+			animationOrigin
+
+		-- Recorded MM2 motion:
+		--   225x225 -> ~25x25
+		--   centered item -> inventory dock
+		--   about 0.47 seconds with a smooth in/out curve.
+		local tween =
+			TweenService:Create(
+				flyIcon,
+				TweenInfo.new(
+					0.47,
+					Enum.EasingStyle.Sine,
+					Enum.EasingDirection.InOut
+				),
+				{
+					Size =
+						UDim2.fromOffset(
+							25,
+							25
+						),
+
+					Position =
+						UDim2.fromOffset(
+							math.floor(
+								destination.X
+								+ 0.5
+							),
+							math.floor(
+								destination.Y
+								+ 0.5
+							)
+						),
+				}
+			)
+
+		tween:Play()
+
+		return tween,
+			flyIcon
+	end
+
+	local function showCurrentItem()
+		local offer =
+			receivedOffers[
+				currentIndex
+			]
+
+		if not offer then
+			return false
+		end
+
+		local itemData =
+			WeaponPackRuntime.FakeTrade.CopyItemData(
+				offer.ItemID,
+				offer.ItemType,
+				offer.Amount
+			)
+
+		if not itemData then
+			return false
+		end
+
+		-- DisplayItem is the same MM2 renderer used by the real item card.
+		pcall(function()
+			WeaponPackRuntime.FakeTrade.ItemModule.DisplayItem(
+				itemFrame,
+				itemData
+			)
+		end)
+
+		itemFrame.Visible =
+			true
+
+		-- The real recorder showed Starburst takes the item's rarity color.
+		local itemName =
+			itemFrame:FindFirstChild(
+				"ItemName"
+			)
+
+		if starburst
+			and starburst:IsA(
+				"ImageLabel"
+			)
+			and itemName
+			and itemName:IsA(
+				"GuiObject"
+			) then
+
+			starburst.ImageColor3 =
+				itemName.BackgroundColor3
+		end
+
+		-- Ensure the displayed quantity matches the fake trade amount.
+		local itemContainer =
+			itemFrame:FindFirstChild(
+				"Container"
+			)
+
+		local amountLabel =
+			itemContainer
+			and itemContainer:FindFirstChild(
+				"Amount"
+			)
+
+		local amount =
+			math.max(
+				1,
+				math.floor(
+					tonumber(
+						offer.Amount
+					) or 1
+				)
+			)
+
+		if amountLabel
+			and amountLabel:IsA(
+				"TextLabel"
+			) then
+
+			amountLabel.Text =
+				amount > 1
+				and (
+					"x"
+					.. tostring(
+						amount
+					)
+				)
+				or ""
+
+			amountLabel.Visible =
+				amount > 1
+		end
+
+		return true
+	end
+
+	if not showCurrentItem() then
+		claimGui:Destroy()
+
+		WeaponPackRuntime.FakeTrade.ClaimPopup =
+			nil
+
+		WeaponPackRuntime.FakeTrade.ApplyReceivedItems(
+			receivedOffers
+		)
+
+		WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
+		return
+	end
+
+	claimButton.Activated:Connect(function()
+		if claiming then
+			return
+		end
+
+		claiming =
+			true
+
+		local offer =
+			receivedOffers[
+				currentIndex
+			]
+
+		-- MM2 immediately hides the Medium claim panel, creates
+		-- NewItem.Animation.ItemIcon, then flies it into Inventory.
+		local tween,
+			flyIcon =
+			playClaimFlyAnimation()
+
+		medium.Visible =
+			false
+
+		local function finishClaimAnimation()
+			if offer then
+				WeaponPackRuntime.FakeTrade.ApplyReceivedItems({
+					offer,
+				})
+			end
+
+			if flyIcon
+				and flyIcon.Parent then
+
+				flyIcon:Destroy()
+			end
+
+			currentIndex +=
+				1
+
+			if currentIndex
+				<= #receivedOffers then
+
+				if showCurrentItem() then
+					medium.Visible =
+						true
+
+					claiming =
+						false
+				else
+					WeaponPackRuntime.FakeTrade.DestroyClaimPopup()
+
+					WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
+				end
+
+				return
+			end
+
+			WeaponPackRuntime.FakeTrade.DestroyClaimPopup()
+
+			WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
+		end
+
+		if tween then
+			local completedConnection
+
+			completedConnection =
+				tween.Completed:Connect(function()
+					if completedConnection then
+						completedConnection:Disconnect()
+						completedConnection =
+							nil
+					end
+
+					finishClaimAnimation()
+				end)
+		else
+			-- Fallback if the icon/template cannot be read.
+			task.delay(
+				0.47,
+				finishClaimAnimation
+			)
+		end
+	end)
+end
+
 WeaponPackRuntime.FakeTrade.CompleteTrade = function()
 	if not WeaponPackRuntime.FakeTrade.Active then
 		return
 	end
 
-	-- Completed fake trade: keep AUTO TRADE ON and reopen after 2 seconds.
+	-- Snapshot the bot-side offer BEFORE Close() clears TheirOffer.
+	local receivedOffers =
+		{}
+
+	for _, offer in ipairs(
+		WeaponPackRuntime.FakeTrade.TheirOffer
+	) do
+		table.insert(
+			receivedOffers,
+			{
+				ItemID =
+					offer.ItemID,
+				ItemType =
+					offer.ItemType,
+				Amount =
+					tonumber(
+						offer.Amount
+					) or 1,
+			}
+		)
+	end
+
 	WeaponPackRuntime.FakeTrade.Close(
 		false
 	)
+
+	-- If the bot gave items, pause the next auto trade until CLAIM is pressed.
+	if #receivedOffers > 0 then
+		WeaponPackRuntime.FakeTrade.ShowClaimPopup(
+			receivedOffers
+		)
+		return
+	end
 
 	if WeaponPackRuntime.RealisticSpawner
 		and WeaponPackRuntime.RealisticSpawner.RefreshMainInventoryNow then
@@ -6107,8 +9321,19 @@ WeaponPackRuntime.FakeTrade.CompleteTrade = function()
 	WeaponPackRuntime.FakeTrade.ScheduleNextTrade()
 end
 
-WeaponPackRuntime.FakeTrade.Open = function()
+WeaponPackRuntime.FakeTrade.OpenTradeWindow = function(forcedUsername)
+	-- Internal trade-window opener. Normal callers go through Open(), which
+	-- first shows MM2's incoming request UI and only opens this after Accept.
 	if WeaponPackRuntime.FakeTrade.Active then
+		if type(forcedUsername) == "string"
+			and forcedUsername:match("%S") then
+
+			WeaponPackRuntime.FakeTrade.CurrentFakeName =
+				forcedUsername
+
+			WeaponPackRuntime.FakeTrade.RedrawLocalTrade()
+		end
+
 		return true
 	end
 
@@ -6157,7 +9382,15 @@ WeaponPackRuntime.FakeTrade.Open = function()
 	WeaponPackRuntime.FakeTrade.Active =
 		true
 
-	WeaponPackRuntime.FakeTrade.PickFakeName()
+	if type(forcedUsername) == "string"
+		and forcedUsername:match("%S") then
+
+		WeaponPackRuntime.FakeTrade.CurrentFakeName =
+			forcedUsername
+	else
+		-- Auto Trade / one-time random trade path. Never reuse the manual textbox.
+		WeaponPackRuntime.FakeTrade.PickFakeName()
+	end
 
 	WeaponPackRuntime.FakeTrade.RestoreLocalOffer()
 
@@ -6282,6 +9515,33 @@ WeaponPackRuntime.FakeTrade.Open = function()
 	return true
 end
 
+-- Public trade entry point.
+-- Manual calls pass a username. Auto Trade passes nothing and gets a fresh
+-- random username, but both paths first show the real-style request popup.
+WeaponPackRuntime.FakeTrade.Open = function(forcedUsername)
+	if WeaponPackRuntime.FakeTrade.Active
+		or WeaponPackRuntime.FakeTrade.RequestActive then
+
+		return false
+	end
+
+	local username = nil
+
+	if type(forcedUsername) == "string"
+		and forcedUsername:match("%S") then
+
+		username =
+			forcedUsername
+	else
+		username =
+			WeaponPackRuntime.FakeTrade.PickFakeName()
+	end
+
+	return WeaponPackRuntime.FakeTrade.ShowIncomingRequest(
+		username
+	)
+end
+
 WeaponPackRuntime.FakeTrade.SetEnabled = function(enabled)
 	WeaponPackRuntime.FakeTrade.Enabled =
 		enabled == true
@@ -6310,6 +9570,10 @@ WeaponPackRuntime.FakeTrade.SetEnabled = function(enabled)
 		return
 	end
 
+	if WeaponPackRuntime.FakeTrade.RequestActive then
+		WeaponPackRuntime.FakeTrade.CleanupIncomingRequest()
+	end
+
 	if WeaponPackRuntime.FakeTrade.Active then
 		WeaponPackRuntime.FakeTrade.Close(
 			true
@@ -6323,13 +9587,61 @@ WeaponPackRuntime.ControllerUI.AutoTradeButton.MouseButton1Click:Connect(functio
 	)
 end)
 
+WeaponPackRuntime.FakeTrade.OpenForUsername = function(username)
+	username = tostring(username or "")
+	username = username:gsub("^%s+", "")
+	username = username:gsub("%s+$", "")
+
+	if username == "" then
+		return false
+	end
+
+	-- Roblox usernames are short; cap display input so it cannot wreck the trade UI.
+	if #username > 20 then
+		username = string.sub(username, 1, 20)
+	end
+
+	-- This username is used ONLY for this manual trade call. It is not saved
+	-- as an override, so Auto Trade keeps using PickFakeName() every time.
+	return WeaponPackRuntime.FakeTrade.Open(username) == true
+end
+
+WeaponPackRuntime.FakeTrade.SubmitManualTrade = function()
+	local username =
+		WeaponPackRuntime.ControllerUI.TradeUsernameBox.Text
+
+	local opened =
+		WeaponPackRuntime.FakeTrade.OpenForUsername(
+			username
+		)
+
+	if opened then
+		WeaponPackRuntime.ControllerUI.TradeUsernameBox.Text =
+			WeaponPackRuntime.FakeTrade.CurrentFakeName
+	end
+
+	return opened
+end
+
+WeaponPackRuntime.ControllerUI.ManualTradeButton.MouseButton1Click:Connect(function()
+	WeaponPackRuntime.FakeTrade.SubmitManualTrade()
+end)
+
+WeaponPackRuntime.ControllerUI.TradeUsernameBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		WeaponPackRuntime.FakeTrade.SubmitManualTrade()
+	end
+end)
+
 --------------------------------------------------
 -- Z = ONE-TIME RANDOM USERNAME TRADE
 -- Uses the existing FakeTrade.Open() flow directly.
 -- Auto Trade remains OFF, so completion cannot schedule another trade.
 --------------------------------------------------
 WeaponPackRuntime.FakeTrade.OneTimeRandomTrade = function()
-	if WeaponPackRuntime.FakeTrade.Active then
+	if WeaponPackRuntime.FakeTrade.Active
+		or WeaponPackRuntime.FakeTrade.RequestActive then
+
 		return false
 	end
 
@@ -6353,10 +9665,29 @@ WeaponPackRuntime.ControllerUI.RealisticSpawnerButton = createButton(
 	"REALISTIC SPAWNER",
 	UDim2.new(0, 6, 0, 48),
 	UDim2.new(0, 300, 0, 56),
-	WeaponPackRuntime.ControllerUI.SpawnerTradePage
+	WeaponPackRuntime.ControllerUI.SpawnerPage
 )
 WeaponPackRuntime.ControllerUI.RealisticSpawnerButton.AnchorPoint = Vector2.new(0, 0)
 WeaponPackRuntime.ControllerUI.RealisticSpawnerButton.TextSize = 16
+
+WeaponPackRuntime.ControllerUI.VideoSpawnerButton = createButton(
+	"VIDEO SPAWNER",
+	UDim2.new(0, 6, 0, 110),
+	UDim2.new(0, 300, 0, 56),
+	WeaponPackRuntime.ControllerUI.SpawnerPage
+)
+WeaponPackRuntime.ControllerUI.VideoSpawnerButton.AnchorPoint = Vector2.new(0, 0)
+WeaponPackRuntime.ControllerUI.VideoSpawnerButton.TextSize = 16
+
+WeaponPackRuntime.ControllerUI.DeleteSpawnedButton = createButton(
+	"DELETE ALL",
+	UDim2.new(0, 6, 0, 172),
+	UDim2.new(0, 300, 0, 56),
+	WeaponPackRuntime.ControllerUI.SpawnerPage
+)
+WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.AnchorPoint = Vector2.new(0, 0)
+WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.TextSize = 16
+
 WeaponPackRuntime.ControllerUI.AutoTradeButton.TextSize = 16
 
 --------------------------------------------------
@@ -6368,6 +9699,13 @@ WeaponPackRuntime.ControllerUI.AutoTradeButton.TextSize = 16
 WeaponPackRuntime.RealisticSpawner = WeaponPackRuntime.RealisticSpawner or {}
 WeaponPackRuntime.RealisticSpawner.FakeInventoryAmounts =
 	WeaponPackRuntime.RealisticSpawner.FakeInventoryAmounts or {}
+
+-- Original client-side amounts are remembered the first time the spawner
+-- changes an item. `false` means the item was not originally owned.
+-- This lets DELETE ALL remove only spawner-added quantities and restore
+-- real inventory amounts instead of blindly deleting them.
+WeaponPackRuntime.RealisticSpawner.OriginalInventoryAmounts =
+	WeaponPackRuntime.RealisticSpawner.OriginalInventoryAmounts or {}
 
 WeaponPackRuntime.RealisticSpawner.GetProfileOwnedTable = function(itemType)
 	if itemType == "Weapons" or itemType == "Item" then
@@ -6426,6 +9764,23 @@ WeaponPackRuntime.RealisticSpawner.SetFakeInventoryAmount = function(itemId, ite
 				tonumber(amount) or 0
 			)
 		)
+
+	-- Capture the real/original amount only on the first spawner write for
+	-- this item. Respawning with another mode keeps the same restore point.
+	if amount > 0
+		and WeaponPackRuntime.RealisticSpawner.FakeInventoryAmounts[key] == nil
+		and WeaponPackRuntime.RealisticSpawner.OriginalInventoryAmounts[key] == nil then
+
+		local originalAmount =
+			owned
+			and owned[itemId]
+			or nil
+
+		WeaponPackRuntime.RealisticSpawner.OriginalInventoryAmounts[key] =
+			originalAmount ~= nil
+			and originalAmount
+			or false
+	end
 
 	if amount > 0 then
 		WeaponPackRuntime.RealisticSpawner.FakeInventoryAmounts[
@@ -6972,6 +10327,139 @@ WeaponPackRuntime.RealisticSpawner.GetSpawnAmount = function(itemId, data)
 	return math.random(78, 127)
 end
 
+--------------------------------------------------
+-- VIDEO SPAWNER AMOUNTS
+-- Items previously requested as exactly 1 stay exactly 1.
+-- Specifically named/custom-range items become 1-3.
+-- Every other spawned Godly/Ancient becomes 4-11.
+--------------------------------------------------
+WeaponPackRuntime.VideoSpawner = WeaponPackRuntime.VideoSpawner or {}
+
+WeaponPackRuntime.VideoSpawner.GetSpawnAmount = function(itemId, data)
+	local chroma =
+		WeaponPackRuntime.RealisticSpawner.IsChromaItem(
+			itemId,
+			data
+		)
+
+	local matches =
+		WeaponPackRuntime.RealisticSpawner.MatchesItemName
+
+	-- These were explicitly requested to stay at exactly 1.
+	if matches(itemId, data, {"synthwave"})
+		or matches(itemId, data, {"gingerscythe"})
+		or matches(itemId, data, {"icecrusher"})
+		or matches(itemId, data, {"reaver"}) then
+
+		return 1
+	end
+
+	-- The item names that already had their own custom quantity rules.
+	-- In Video Spawner mode these use a compact 1-3 amount.
+	if matches(
+		itemId,
+		data,
+		{
+			"travelersgun",
+			"travellersgun",
+			"travelergun",
+			"travellergun",
+		}
+	)
+		or matches(
+			itemId,
+			data,
+			{
+				"vampiregun",
+				"vampiresgun",
+			}
+		)
+		or matches(itemId, data, {"evergreen"})
+		or matches(itemId, data, {"evergun"})
+		or matches(itemId, data, {"gingerscope"})
+		or matches(itemId, data, {"corrupt"})
+		or (chroma and matches(itemId, data, {"sunrise"}))
+		or (chroma and matches(itemId, data, {"sunset"}))
+		or (chroma and matches(itemId, data, {"raygun"}))
+		or (chroma and matches(itemId, data, {"alienbeam"}))
+		or (chroma and matches(itemId, data, {"heartwand"}))
+		or (chroma and matches(itemId, data, {"sands"}))
+		or (chroma and matches(itemId, data, {"beachy"}))
+		or (chroma and matches(itemId, data, {"constellation"})) then
+
+		return math.random(1, 3)
+	end
+
+	-- Everything the user did not specifically name.
+	return math.random(4, 11)
+end
+
+WeaponPackRuntime.VideoSpawner.SpawnAll = function()
+	if not WeaponPackRuntime.RealisticSpawner.LoadModules() then
+		return 0
+	end
+
+	local sync =
+		WeaponPackRuntime.RealisticSpawner.Sync
+
+	WeaponPackRuntime.RealisticSpawner.PurgeExcludedTrackedItems()
+
+	local spawnedCount = 0
+	local seen = {}
+
+	local function collect(container, itemType)
+		for itemId, data in pairs(container or {}) do
+			if WeaponPackRuntime.RealisticSpawner.IsSpawnerRarity(data, itemId)
+				and not WeaponPackRuntime.RealisticSpawner.IsExcludedItem(
+					itemId,
+					data
+				)
+				and not seen[itemId] then
+
+				seen[itemId] = true
+
+				if WeaponPackRuntime.RealisticSpawner.GetProfileOwnedTable(
+					itemType
+				) then
+					local amount =
+						WeaponPackRuntime.VideoSpawner.GetSpawnAmount(
+							itemId,
+							data
+						)
+
+					WeaponPackRuntime.RealisticSpawner.SetFakeInventoryAmount(
+						itemId,
+						itemType,
+						amount
+					)
+
+					spawnedCount += 1
+				end
+			end
+		end
+	end
+
+	collect(
+		sync.Weapons,
+		"Weapons"
+	)
+
+	collect(
+		sync.Item,
+		"Item"
+	)
+
+	WeaponPackRuntime.RealisticSpawner.RefreshMainInventoryNow()
+
+	print(
+		("[BAP Video Spawner] Assigned video amounts to %d weapons"):format(
+			spawnedCount
+		)
+	)
+
+	return spawnedCount
+end
+
 WeaponPackRuntime.RealisticSpawner.PurgeExcludedTrackedItems = function()
 	local sync =
 		WeaponPackRuntime.RealisticSpawner.Sync
@@ -7092,6 +10580,96 @@ WeaponPackRuntime.RealisticSpawner.SpawnAll = function()
 	return spawnedCount
 end
 
+--------------------------------------------------
+-- DELETE ALL SPAWNED WEAPONS
+-- Removes everything tracked by either spawner mode.
+-- If the player genuinely owned an item before spawning, its original
+-- client-side amount is restored. No server inventory is modified.
+--------------------------------------------------
+WeaponPackRuntime.RealisticSpawner.DeleteAllSpawned = function()
+	if not WeaponPackRuntime.RealisticSpawner.LoadModules() then
+		return 0
+	end
+
+	local tracked = {}
+
+	for key, fakeAmount in pairs(
+		WeaponPackRuntime.RealisticSpawner.FakeInventoryAmounts
+	) do
+		local itemType, itemId =
+			string.match(
+				tostring(key),
+				"^([^:]+):(.+)$"
+			)
+
+		if itemType and itemId then
+			table.insert(
+				tracked,
+				{
+					key = key,
+					itemType = itemType,
+					itemId = itemId,
+					fakeAmount = fakeAmount,
+				}
+			)
+		end
+	end
+
+	-- Clear tracking first so the watcher cannot immediately re-add items
+	-- after their original values are restored below.
+	for _, entry in ipairs(tracked) do
+		WeaponPackRuntime.RealisticSpawner.FakeInventoryAmounts[
+			entry.key
+		] = nil
+	end
+
+	local removedCount = 0
+
+	for _, entry in ipairs(tracked) do
+		local owned =
+			WeaponPackRuntime.RealisticSpawner.GetProfileOwnedTable(
+				entry.itemType
+			)
+
+		if owned then
+			local originalAmount =
+				WeaponPackRuntime.RealisticSpawner.OriginalInventoryAmounts[
+					entry.key
+				]
+
+			if originalAmount ~= nil then
+				if originalAmount == false then
+					owned[entry.itemId] = nil
+				else
+					owned[entry.itemId] = originalAmount
+				end
+			elseif tonumber(owned[entry.itemId])
+				== tonumber(entry.fakeAmount) then
+
+				-- Compatibility fallback for fake amounts left by an older
+				-- script build that did not remember originals.
+				owned[entry.itemId] = nil
+			end
+		end
+
+		WeaponPackRuntime.RealisticSpawner.OriginalInventoryAmounts[
+			entry.key
+		] = nil
+
+		removedCount += 1
+	end
+
+	WeaponPackRuntime.RealisticSpawner.RefreshMainInventoryNow()
+
+	print(
+		("[BAP Spawner] Deleted %d spawned weapons"):format(
+			removedCount
+		)
+	)
+
+	return removedCount
+end
+
 WeaponPackRuntime.RealisticSpawner.WatchId =
 	(WeaponPackRuntime.RealisticSpawner.WatchId or 0) + 1
 
@@ -7140,6 +10718,62 @@ WeaponPackRuntime.RealisticSpawner.StartWatcher = function()
 end
 
 WeaponPackRuntime.RealisticSpawner.StartWatcher()
+
+WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.MouseButton1Click:Connect(function()
+	WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.Text =
+		"DELETING..."
+
+	local count =
+		WeaponPackRuntime.RealisticSpawner.DeleteAllSpawned()
+
+	if count > 0 then
+		WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.Text =
+			"DELETED "
+			.. tostring(count)
+			.. " ITEMS"
+	else
+		WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.Text =
+			"NOTHING SPAWNED"
+	end
+
+	task.delay(2, function()
+		if WeaponPackRuntime.ControllerUI
+			and WeaponPackRuntime.ControllerUI.DeleteSpawnedButton
+			and WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.Parent then
+
+			WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.Text =
+				"DELETE ALL"
+		end
+	end)
+end)
+
+WeaponPackRuntime.ControllerUI.VideoSpawnerButton.MouseButton1Click:Connect(function()
+	WeaponPackRuntime.ControllerUI.VideoSpawnerButton.Text =
+		"SPAWNING..."
+
+	local count =
+		WeaponPackRuntime.VideoSpawner.SpawnAll()
+
+	if count > 0 then
+		WeaponPackRuntime.ControllerUI.VideoSpawnerButton.Text =
+			"SPAWNED "
+			.. tostring(count)
+			.. " ITEMS"
+	else
+		WeaponPackRuntime.ControllerUI.VideoSpawnerButton.Text =
+			"SPAWNER FAILED"
+	end
+
+	task.delay(2, function()
+		if WeaponPackRuntime.ControllerUI
+			and WeaponPackRuntime.ControllerUI.VideoSpawnerButton
+			and WeaponPackRuntime.ControllerUI.VideoSpawnerButton.Parent then
+
+			WeaponPackRuntime.ControllerUI.VideoSpawnerButton.Text =
+				"VIDEO SPAWNER"
+		end
+	end)
+end)
 
 WeaponPackRuntime.ControllerUI.RealisticSpawnerButton.MouseButton1Click:Connect(function()
 	WeaponPackRuntime.ControllerUI.RealisticSpawnerButton.Text =
@@ -7233,13 +10867,13 @@ end)
 WeaponPackRuntime.ControllerUI.SetCollapsed = function(collapsed)
     WeaponPackRuntime.ControllerUI.Collapsed = collapsed
     if collapsed then
-        WeaponPackRuntime.ControllerUI.LastTab = WeaponPackRuntime.ControllerUI.TradePage.Visible and "TRADE" or (WeaponPackRuntime.ControllerUI.SpawnerPage.Visible and "SPAWNER" or (WeaponPackRuntime.ControllerUI.SpawnerTradePage.Visible and "SPAWNER_TRADE" or (weaponsPage.Visible and "WEAPONS" or "BOTS")))
+        WeaponPackRuntime.ControllerUI.LastTab = WeaponPackRuntime.ControllerUI.TradePage.Visible and "TRADE" or (WeaponPackRuntime.ControllerUI.SpawnerPage.Visible and "SPAWNER" or (weaponsPage.Visible and "WEAPONS" or "BOTS"))
         botsTabButton.Visible = false
         weaponsTabButton.Visible = false
-        WeaponPackRuntime.ControllerUI.SpawnerTradeTabButton.Visible = false
+        WeaponPackRuntime.ControllerUI.SpawnerTabButton.Visible = false
+        WeaponPackRuntime.ControllerUI.TradeTabButton.Visible = false
         botsPage.Visible = false
         weaponsPage.Visible = false
-        WeaponPackRuntime.ControllerUI.SpawnerTradePage.Visible = false
         WeaponPackRuntime.ControllerUI.SpawnerPage.Visible = false
         WeaponPackRuntime.ControllerUI.TradePage.Visible = false
         leftThorn.Visible = false
@@ -7250,7 +10884,8 @@ WeaponPackRuntime.ControllerUI.SetCollapsed = function(collapsed)
         main.Size = UDim2.new(0, 360, 0, 540)
         botsTabButton.Visible = true
         weaponsTabButton.Visible = true
-        WeaponPackRuntime.ControllerUI.SpawnerTradeTabButton.Visible = true
+        WeaponPackRuntime.ControllerUI.SpawnerTabButton.Visible = true
+        WeaponPackRuntime.ControllerUI.TradeTabButton.Visible = true
         leftThorn.Visible = true
         rightThorn.Visible = true
         setActiveTab(WeaponPackRuntime.ControllerUI.LastTab)
@@ -7389,12 +11024,1827 @@ local stopButton = createButton(
 	botsPage
 )
 
-local chatButton = createButton(
-	"CHAT: ON",
+WeaponPackRuntime.ControllerUI.CustomizeBotsButton = createButton(
+	"CUSTOMIZE",
 	UDim2.new(0, 0, 0, 236),
 	UDim2.new(1, 0, 0, 42),
 	botsPage
 )
+WeaponPackRuntime.ControllerUI.CustomizeBotsButton.TextSize = 13
+
+--------------------------------------------------
+-- BOT CUSTOMIZE POPUP
+-- Built in its own deferred function so it cannot consume the main
+-- chunk's already-tight local-variable/register budget.
+--------------------------------------------------
+
+task.defer(function()
+	local playerGui =
+		player:WaitForChild(
+			"PlayerGui"
+		)
+
+	local oldGui =
+		playerGui:FindFirstChild(
+			"BAPBotCustomizeGui"
+		)
+
+	if oldGui then
+		oldGui:Destroy()
+	end
+
+	local customizeGui =
+		Instance.new(
+			"ScreenGui"
+		)
+
+	customizeGui.Name =
+		"BAPBotCustomizeGui"
+
+	customizeGui.ResetOnSpawn =
+		false
+
+	customizeGui.IgnoreGuiInset =
+		true
+
+	customizeGui.DisplayOrder =
+		90
+
+	customizeGui.ZIndexBehavior =
+		Enum.ZIndexBehavior.Sibling
+
+	customizeGui.Parent =
+		playerGui
+
+	WeaponPackRuntime.ControllerUI.BotCustomizeGui =
+		customizeGui
+
+	WeaponPackRuntime.startOneSliceForGui(
+		customizeGui
+	)
+
+	local popup =
+		Instance.new(
+			"Frame"
+		)
+
+	popup.Name =
+		"BotCustomizePopup"
+
+	popup.Size =
+		UDim2.fromOffset(
+			520,
+			604
+		)
+
+	popup.Position =
+		UDim2.new(
+			0.5,
+			-260,
+			0.5,
+			-302
+		)
+
+	popup.BackgroundColor3 =
+		Color3.fromRGB(
+			5,
+			4,
+			6
+		)
+
+	popup.BorderSizePixel =
+		0
+
+	popup.Active =
+		true
+
+	popup.Visible =
+		false
+
+	popup.ZIndex =
+		100
+
+	popup.Parent =
+		customizeGui
+
+	WeaponPackRuntime.ControllerUI.BotCustomizePopup =
+		popup
+
+	local popupCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	popupCorner.CornerRadius =
+		UDim.new(
+			0,
+			6
+		)
+
+	popupCorner.Parent =
+		popup
+
+	local popupStroke =
+		Instance.new(
+			"UIStroke"
+		)
+
+	popupStroke.Color =
+		Color3.fromRGB(
+			145,
+			8,
+			24
+		)
+
+	popupStroke.Thickness =
+		2
+
+	popupStroke.Parent =
+		popup
+
+	local header =
+		Instance.new(
+			"Frame"
+		)
+
+	header.Name =
+		"Header"
+
+	header.Size =
+		UDim2.new(
+			1,
+			0,
+			0,
+			42
+		)
+
+	header.BackgroundColor3 =
+		Color3.fromRGB(
+			14,
+			7,
+			10
+		)
+
+	header.BorderSizePixel =
+		0
+
+	header.Active =
+		true
+
+	header.ZIndex =
+		101
+
+	header.Parent =
+		popup
+
+	local title =
+		Instance.new(
+			"TextLabel"
+		)
+
+	title.Size =
+		UDim2.new(
+			1,
+			-52,
+			1,
+			0
+		)
+
+	title.Position =
+		UDim2.fromOffset(
+			12,
+			0
+		)
+
+	title.BackgroundTransparency =
+		1
+
+	title.Text =
+		"BOT CUSTOMIZE"
+
+	title.TextColor3 =
+		Color3.fromRGB(
+			240,
+			226,
+			230
+		)
+
+	title.TextSize =
+		16
+
+	title.Font =
+		Enum.Font.GothamBold
+
+	title.TextXAlignment =
+		Enum.TextXAlignment.Left
+
+	title.ZIndex =
+		102
+
+	title.Parent =
+		header
+
+	local closeButton =
+		Instance.new(
+			"TextButton"
+		)
+
+	closeButton.Size =
+		UDim2.fromOffset(
+			38,
+			30
+		)
+
+	closeButton.Position =
+		UDim2.new(
+			1,
+			-44,
+			0,
+			6
+		)
+
+	closeButton.BackgroundColor3 =
+		Color3.fromRGB(
+			92,
+			7,
+			20
+		)
+
+	closeButton.BorderSizePixel =
+		0
+
+	closeButton.Text =
+		"X"
+
+	closeButton.TextColor3 =
+		Color3.fromRGB(
+			255,
+			235,
+			238
+		)
+
+	closeButton.TextSize =
+		14
+
+	closeButton.Font =
+		Enum.Font.GothamBold
+
+	closeButton.ZIndex =
+		103
+
+	closeButton.Parent =
+		header
+
+	local closeCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	closeCorner.CornerRadius =
+		UDim.new(
+			0,
+			3
+		)
+
+	closeCorner.Parent =
+		closeButton
+
+	local function popupLabel(
+		textValue,
+		y,
+		height
+	)
+		local label =
+			Instance.new(
+				"TextLabel"
+			)
+
+		label.Size =
+			UDim2.new(
+				1,
+				-20,
+				0,
+				height or 22
+			)
+
+		label.Position =
+			UDim2.fromOffset(
+				10,
+				y
+			)
+
+		label.BackgroundTransparency =
+			1
+
+		label.Text =
+			textValue
+
+		label.TextColor3 =
+			Color3.fromRGB(
+				232,
+				218,
+				222
+			)
+
+		label.TextSize =
+			12
+
+		label.Font =
+			Enum.Font.GothamSemibold
+
+		label.TextXAlignment =
+			Enum.TextXAlignment.Left
+
+		label.ZIndex =
+			102
+
+		label.Parent =
+			popup
+
+		return label
+	end
+
+	popupLabel(
+		"BOT",
+		50,
+		18
+	)
+
+	local targetButton =
+		createButton(
+			"SELECT BOT",
+			UDim2.new(
+				0,
+				10,
+				0,
+				70
+			),
+			UDim2.new(
+				1,
+				-20,
+				0,
+				34
+			),
+			popup
+		)
+
+	targetButton.ZIndex =
+		104
+
+	targetButton.TextSize =
+		12
+
+	WeaponPackRuntime.ControllerUI.BotCustomizeTargetButton =
+		targetButton
+
+	local targetMenu =
+		Instance.new(
+			"ScrollingFrame"
+		)
+
+	targetMenu.Name =
+		"BotTargetMenu"
+
+	targetMenu.Size =
+		UDim2.new(
+			1,
+			-20,
+			0,
+			150
+		)
+
+	targetMenu.Position =
+		UDim2.fromOffset(
+			10,
+			106
+		)
+
+	targetMenu.BackgroundColor3 =
+		Color3.fromRGB(
+			8,
+			5,
+			7
+		)
+
+	targetMenu.BorderSizePixel =
+		0
+
+	targetMenu.ScrollBarThickness =
+		5
+
+	targetMenu.AutomaticCanvasSize =
+		Enum.AutomaticSize.Y
+
+	targetMenu.CanvasSize =
+		UDim2.new()
+
+	targetMenu.Visible =
+		false
+
+	targetMenu.ZIndex =
+		125
+
+	targetMenu.Parent =
+		popup
+
+	local targetMenuCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	targetMenuCorner.CornerRadius =
+		UDim.new(
+			0,
+			4
+		)
+
+	targetMenuCorner.Parent =
+		targetMenu
+
+	local targetLayout =
+		Instance.new(
+			"UIListLayout"
+		)
+
+	targetLayout.Padding =
+		UDim.new(
+			0,
+			4
+		)
+
+	targetLayout.Parent =
+		targetMenu
+
+	local targetPadding =
+		Instance.new(
+			"UIPadding"
+		)
+
+	targetPadding.PaddingTop =
+		UDim.new(
+			0,
+			6
+		)
+
+	targetPadding.PaddingBottom =
+		UDim.new(
+			0,
+			6
+		)
+
+	targetPadding.PaddingLeft =
+		UDim.new(
+			0,
+			6
+		)
+
+	targetPadding.PaddingRight =
+		UDim.new(
+			0,
+			6
+		)
+
+	targetPadding.Parent =
+		targetMenu
+
+	local animationLabel =
+		popupLabel(
+			"ANIMATION",
+			114,
+			34
+		)
+
+	animationLabel.TextYAlignment =
+		Enum.TextYAlignment.Center
+
+	local animationButton =
+		createButton(
+			"ANIMATION: ON",
+			UDim2.new(
+				1,
+				-170,
+				0,
+				114
+			),
+			UDim2.new(
+				0,
+				160,
+				0,
+				34
+			),
+			popup
+		)
+
+	animationButton.ZIndex =
+		103
+
+	animationButton.TextSize =
+		12
+
+	popupLabel(
+		"MESSAGE",
+		158,
+		18
+	)
+
+	local messageBox =
+		Instance.new(
+			"TextBox"
+		)
+
+	messageBox.Name =
+		"MessageBox"
+
+	messageBox.Size =
+		UDim2.new(
+			1,
+			-116,
+			0,
+			36
+		)
+
+	messageBox.Position =
+		UDim2.fromOffset(
+			10,
+			180
+		)
+
+	messageBox.BackgroundColor3 =
+		Color3.fromRGB(
+			15,
+			8,
+			11
+		)
+
+	messageBox.BorderSizePixel =
+		0
+
+	messageBox.PlaceholderText =
+		"Message for selected bot"
+
+	messageBox.PlaceholderColor3 =
+		Color3.fromRGB(
+			135,
+			88,
+			96
+		)
+
+	messageBox.Text =
+		""
+
+	messageBox.TextColor3 =
+		Color3.fromRGB(
+			245,
+			236,
+			238
+		)
+
+	messageBox.TextSize =
+		13
+
+	messageBox.Font =
+		Enum.Font.Gotham
+
+	messageBox.ClearTextOnFocus =
+		false
+
+	messageBox.TextXAlignment =
+		Enum.TextXAlignment.Left
+
+	messageBox.ZIndex =
+		103
+
+	messageBox.Parent =
+		popup
+
+	local messageCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	messageCorner.CornerRadius =
+		UDim.new(
+			0,
+			3
+		)
+
+	messageCorner.Parent =
+		messageBox
+
+	local messagePadding =
+		Instance.new(
+			"UIPadding"
+		)
+
+	messagePadding.PaddingLeft =
+		UDim.new(
+			0,
+			10
+		)
+
+	messagePadding.PaddingRight =
+		UDim.new(
+			0,
+			10
+		)
+
+	messagePadding.Parent =
+		messageBox
+
+	local sayButton =
+		createButton(
+			"SAY",
+			UDim2.new(
+				1,
+				-96,
+				0,
+				180
+			),
+			UDim2.new(
+				0,
+				86,
+				0,
+				36
+			),
+			popup
+		)
+
+	sayButton.ZIndex =
+		103
+
+	sayButton.TextSize =
+		12
+
+	local followLabel =
+		popupLabel(
+			"FOLLOW",
+			226,
+			34
+		)
+
+	followLabel.TextYAlignment =
+		Enum.TextYAlignment.Center
+
+	local followButton =
+		createButton(
+			"FOLLOW: ON",
+			UDim2.new(
+				0,
+				92,
+				0,
+				226
+			),
+			UDim2.new(
+				0,
+				150,
+				0,
+				34
+			),
+			popup
+		)
+
+	followButton.ZIndex =
+		103
+
+	followButton.TextSize =
+		11
+
+	local stopMoveButton =
+		createButton(
+			"STOP MOVE",
+			UDim2.new(
+				1,
+				-170,
+				0,
+				226
+			),
+			UDim2.new(
+				0,
+				160,
+				0,
+				34
+			),
+			popup
+		)
+
+	stopMoveButton.ZIndex =
+		103
+
+	stopMoveButton.TextSize =
+		11
+
+	local chatLabel =
+		popupLabel(
+			"CHAT",
+			270,
+			34
+		)
+
+	chatLabel.TextYAlignment =
+		Enum.TextYAlignment.Center
+
+	local customizeChatButton =
+		createButton(
+			"CHAT: ON",
+			UDim2.new(
+				1,
+				-170,
+				0,
+				270
+			),
+			UDim2.new(
+				0,
+				160,
+				0,
+				34
+			),
+			popup
+		)
+
+	customizeChatButton.ZIndex =
+		103
+
+	customizeChatButton.TextSize =
+		12
+
+	WeaponPackRuntime.ControllerUI.CustomizeChatButton =
+		customizeChatButton
+
+	popupLabel(
+		"BOT WEAPON",
+		314,
+		18
+	)
+
+	local gunTab =
+		createButton(
+			"GUNS",
+			UDim2.new(
+				0,
+				10,
+				0,
+				338
+			),
+			UDim2.new(
+				0,
+				112,
+				0,
+				32
+			),
+			popup
+		)
+
+	gunTab.ZIndex =
+		103
+
+	gunTab.TextSize =
+		11
+
+	local knifeTab =
+		createButton(
+			"KNIVES",
+			UDim2.new(
+				0,
+				130,
+				0,
+				338
+			),
+			UDim2.new(
+				0,
+				112,
+				0,
+				32
+			),
+			popup
+		)
+
+	knifeTab.ZIndex =
+		103
+
+	knifeTab.TextSize =
+		11
+
+	local removeWeaponButton =
+		createButton(
+			"REMOVE",
+			UDim2.new(
+				1,
+				-126,
+				0,
+				338
+			),
+			UDim2.new(
+				0,
+				116,
+				0,
+				32
+			),
+			popup
+		)
+
+	removeWeaponButton.ZIndex =
+		103
+
+	removeWeaponButton.TextSize =
+		11
+
+	local weaponStatusLabel =
+		Instance.new(
+			"TextLabel"
+		)
+
+	weaponStatusLabel.Size =
+		UDim2.new(
+			1,
+			-20,
+			0,
+			18
+		)
+
+	weaponStatusLabel.Position =
+		UDim2.fromOffset(
+			10,
+			376
+		)
+
+	weaponStatusLabel.BackgroundTransparency =
+		1
+
+	weaponStatusLabel.Text =
+		"Select a bot."
+
+	weaponStatusLabel.TextColor3 =
+		Color3.fromRGB(
+			164,
+			105,
+			115
+		)
+
+	weaponStatusLabel.TextSize =
+		11
+
+	weaponStatusLabel.Font =
+		Enum.Font.Gotham
+
+	weaponStatusLabel.TextXAlignment =
+		Enum.TextXAlignment.Left
+
+	weaponStatusLabel.TextTruncate =
+		Enum.TextTruncate.AtEnd
+
+	weaponStatusLabel.ZIndex =
+		103
+
+	weaponStatusLabel.Parent =
+		popup
+
+	local weaponList =
+		Instance.new(
+			"ScrollingFrame"
+		)
+
+	weaponList.Name =
+		"WeaponList"
+
+	weaponList.Size =
+		UDim2.new(
+			1,
+			-20,
+			1,
+			-442
+		)
+
+	weaponList.Position =
+		UDim2.fromOffset(
+			10,
+			400
+		)
+
+	weaponList.BackgroundColor3 =
+		Color3.fromRGB(
+			9,
+			6,
+			8
+		)
+
+	weaponList.BorderSizePixel =
+		0
+
+	weaponList.ScrollBarThickness =
+		5
+
+	weaponList.AutomaticCanvasSize =
+		Enum.AutomaticSize.Y
+
+	weaponList.CanvasSize =
+		UDim2.new()
+
+	weaponList.ZIndex =
+		102
+
+	weaponList.Parent =
+		popup
+
+	local weaponListCorner =
+		Instance.new(
+			"UICorner"
+		)
+
+	weaponListCorner.CornerRadius =
+		UDim.new(
+			0,
+			4
+		)
+
+	weaponListCorner.Parent =
+		weaponList
+
+	local weaponLayout =
+		Instance.new(
+			"UIListLayout"
+		)
+
+	weaponLayout.Padding =
+		UDim.new(
+			0,
+			6
+		)
+
+	weaponLayout.HorizontalAlignment =
+		Enum.HorizontalAlignment.Center
+
+	weaponLayout.Parent =
+		weaponList
+
+	local weaponPadding =
+		Instance.new(
+			"UIPadding"
+		)
+
+	weaponPadding.PaddingTop =
+		UDim.new(
+			0,
+			8
+		)
+
+	weaponPadding.PaddingBottom =
+		UDim.new(
+			0,
+			8
+		)
+
+	weaponPadding.PaddingLeft =
+		UDim.new(
+			0,
+			8
+		)
+
+	weaponPadding.PaddingRight =
+		UDim.new(
+			0,
+			8
+		)
+
+	weaponPadding.Parent =
+		weaponList
+
+	local resizeGrip =
+		Instance.new(
+			"TextButton"
+		)
+
+	resizeGrip.Name =
+		"ResizeGrip"
+
+	resizeGrip.Size =
+		UDim2.fromOffset(
+			28,
+			28
+		)
+
+	resizeGrip.Position =
+		UDim2.new(
+			1,
+			-32,
+			1,
+			-32
+		)
+
+	resizeGrip.BackgroundColor3 =
+		Color3.fromRGB(
+			30,
+			8,
+			13
+		)
+
+	resizeGrip.BorderSizePixel =
+		0
+
+	resizeGrip.Text =
+		"↘"
+
+	resizeGrip.TextColor3 =
+		Color3.fromRGB(
+			198,
+			31,
+			53
+		)
+
+	resizeGrip.TextSize =
+		16
+
+	resizeGrip.Font =
+		Enum.Font.GothamBold
+
+	resizeGrip.AutoButtonColor =
+		false
+
+	resizeGrip.ZIndex =
+		130
+
+	resizeGrip.Parent =
+		popup
+
+	WeaponPackRuntime.ControllerUI.SelectedCustomizeBot =
+		nil
+
+	WeaponPackRuntime.ControllerUI.SelectedBotWeaponCategory =
+		"Gun"
+
+	WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot =
+		function()
+			local selected =
+				WeaponPackRuntime.ControllerUI.SelectedCustomizeBot
+
+			if selected
+				and selected.model
+				and selected.model.Parent then
+
+				return selected
+			end
+
+			WeaponPackRuntime.ControllerUI.SelectedCustomizeBot =
+				nil
+
+			return nil
+		end
+
+	WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls =
+		function()
+			customizeChatButton.Text =
+				"CHAT: "
+				.. (
+					chatEnabled
+					and "ON"
+					or "OFF"
+				)
+
+			customizeChatButton.BackgroundColor3 =
+				chatEnabled
+					and Color3.fromRGB(
+						14,
+						7,
+						10
+					)
+					or Color3.fromRGB(
+						92,
+						7,
+						20
+					)
+
+			local bot =
+				WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+			if not bot then
+				targetButton.Text =
+					"SELECT BOT"
+
+				animationButton.Text =
+					"ANIMATION: --"
+
+				followButton.Text =
+					"FOLLOW: --"
+
+				stopMoveButton.Text =
+					"STOP MOVE"
+
+				weaponStatusLabel.Text =
+					"Select a bot."
+
+				return
+			end
+
+			targetButton.Text =
+				"BOT: "
+				.. tostring(
+					bot.username
+					or bot.model.Name
+					or "Bot"
+				)
+
+			animationButton.Text =
+				"ANIMATION: "
+				.. (
+					bot.animationsEnabled ~= false
+					and "ON"
+					or "OFF"
+				)
+
+			followButton.Text =
+				"FOLLOW: "
+				.. (
+					bot.followEnabled ~= false
+					and "ON"
+					or "OFF"
+				)
+
+			stopMoveButton.Text =
+				bot.movementStopped == true
+				and "RESUME MOVE"
+				or "STOP MOVE"
+
+			if bot.keepStarterWeapons == true then
+				weaponStatusLabel.Text =
+					"Using MM2 starter weapons"
+			else
+				local parts =
+					{}
+
+				if bot.gunName then
+					table.insert(
+						parts,
+						"G: "
+						.. tostring(
+							bot.gunName
+						)
+					)
+				end
+
+				if bot.knifeName then
+					table.insert(
+						parts,
+						"K: "
+						.. tostring(
+							bot.knifeName
+						)
+					)
+				end
+
+				weaponStatusLabel.Text =
+					#parts > 0
+					and table.concat(
+						parts,
+						"  |  "
+					)
+					or "No script weapon equipped"
+			end
+		end
+
+	WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets =
+		function()
+			for _, child in ipairs(
+				targetMenu:GetChildren()
+			) do
+				if child:IsA(
+					"GuiButton"
+				) then
+
+					child:Destroy()
+				end
+			end
+
+			local current =
+				WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+			if not current then
+				for _, bot in ipairs(
+					bots
+				) do
+					if bot.model
+						and bot.model.Parent then
+
+						WeaponPackRuntime.ControllerUI.SelectedCustomizeBot =
+							bot
+
+						current =
+							bot
+
+						break
+					end
+				end
+			end
+
+			for index, bot in ipairs(
+				bots
+			) do
+				if bot.model
+					and bot.model.Parent then
+
+					local botButton =
+						createButton(
+							tostring(
+								index
+							)
+							.. ". "
+							.. tostring(
+								bot.username
+								or bot.model.Name
+								or "Bot"
+							),
+							UDim2.new(),
+							UDim2.new(
+								1,
+								0,
+								0,
+								30
+							),
+							targetMenu
+						)
+
+					botButton.ZIndex =
+						127
+
+					botButton.TextSize =
+						11
+
+					botButton.MouseButton1Click:Connect(function()
+						WeaponPackRuntime.ControllerUI.SelectedCustomizeBot =
+							bot
+
+						targetMenu.Visible =
+							false
+
+						WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+					end)
+				end
+			end
+
+			WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+		end
+
+	WeaponPackRuntime.ControllerUI.RebuildBotCustomizeWeaponList =
+		function()
+			for _, child in ipairs(
+				weaponList:GetChildren()
+			) do
+				if child:IsA(
+					"GuiButton"
+				) then
+
+					child:Destroy()
+				end
+			end
+
+			local category =
+				WeaponPackRuntime.ControllerUI.SelectedBotWeaponCategory
+				or "Gun"
+
+			for _, weaponName in ipairs(
+				WEAPON_LIST
+			) do
+				local weaponType =
+					WeaponPackRuntime.WEAPON_TYPE_HINTS[
+						weaponName
+					]
+					or (
+						weaponName == "Harvester"
+						and "Gun"
+						or "Knife"
+					)
+
+				if not WeaponPackRuntime.PLAYER_WEAPON_EQUIP_DISABLED[
+						weaponName
+					]
+					and weaponType == category then
+
+					local weaponButton =
+						createButton(
+							weaponName,
+							UDim2.new(),
+							UDim2.new(
+								1,
+								0,
+								0,
+								32
+							),
+							weaponList
+						)
+
+					weaponButton.ZIndex =
+						104
+
+					weaponButton.TextSize =
+						12
+
+					weaponButton.MouseButton1Click:Connect(function()
+						local bot =
+							WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+						if not bot then
+							weaponStatusLabel.Text =
+								"Select a bot first."
+
+							return
+						end
+
+						if not WeaponPackRuntime.SetBotCustomWeapon then
+							weaponStatusLabel.Text =
+								"Weapon function is not ready."
+
+							return
+						end
+
+						local ok,
+							message =
+							WeaponPackRuntime.SetBotCustomWeapon(
+								bot,
+								weaponName
+							)
+
+						weaponStatusLabel.Text =
+							tostring(
+								message
+							)
+
+						weaponStatusLabel.TextColor3 =
+							ok
+							and Color3.fromRGB(
+								100,
+								225,
+								135
+							)
+							or Color3.fromRGB(
+								235,
+								95,
+								110
+							)
+
+						WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+					end)
+				end
+			end
+
+			local gunActive =
+				category == "Gun"
+
+			gunTab.BackgroundColor3 =
+				gunActive
+				and Color3.fromRGB(
+					92,
+					7,
+					20
+				)
+				or Color3.fromRGB(
+					14,
+					7,
+					10
+				)
+
+			knifeTab.BackgroundColor3 =
+				not gunActive
+				and Color3.fromRGB(
+					92,
+					7,
+					20
+				)
+				or Color3.fromRGB(
+					14,
+					7,
+					10
+				)
+
+			weaponList.CanvasPosition =
+				Vector2.new(
+					0,
+					0
+				)
+		end
+
+	targetButton.MouseButton1Click:Connect(function()
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets()
+
+		targetMenu.Visible =
+			not targetMenu.Visible
+	end)
+
+	customizeChatButton.MouseButton1Click:Connect(function()
+		chatEnabled =
+			not chatEnabled
+
+		customizeChatButton.Text =
+			"CHAT: "
+			.. (
+				chatEnabled
+					and "ON"
+					or "OFF"
+			)
+
+		if not chatEnabled then
+			for _, bot in ipairs(
+				bots
+			) do
+				if bot.hideChatBubble then
+					bot.chatSerial +=
+						1
+
+					bot.hideChatBubble(
+						true
+					)
+				elseif bot.text then
+					bot.text.Text =
+						""
+
+					bot.text.Visible =
+						false
+				end
+			end
+		end
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+	end)
+
+	animationButton.MouseButton1Click:Connect(function()
+		local bot =
+			WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+		if not bot then
+			return
+		end
+
+		WeaponPackRuntime.setBotAnimationsEnabled(
+			bot,
+			not (
+				bot.animationsEnabled ~= false
+			)
+		)
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+	end)
+
+	sayButton.MouseButton1Click:Connect(function()
+		local bot =
+			WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+		if not bot then
+			weaponStatusLabel.Text =
+				"Select a bot first."
+
+			return
+		end
+
+		local message =
+			tostring(
+				messageBox.Text
+				or ""
+			)
+
+		if not message:match(
+			"%S"
+		) then
+
+			weaponStatusLabel.Text =
+				"Type a message first."
+
+			return
+		end
+
+		if bot.showChatMessage then
+			bot.manualChatUntil =
+				time() + 15
+
+			bot.showChatMessage(
+				message
+			)
+
+			weaponStatusLabel.Text =
+				"Message sent as "
+				.. tostring(
+					bot.username
+					or "bot"
+				)
+
+			weaponStatusLabel.TextColor3 =
+				Color3.fromRGB(
+					100,
+					225,
+					135
+				)
+		end
+	end)
+
+	followButton.MouseButton1Click:Connect(function()
+		local bot =
+			WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+		if not bot then
+			return
+		end
+
+		bot.followEnabled =
+			not (
+				bot.followEnabled ~= false
+			)
+
+		if bot.followEnabled == false then
+			if WeaponPackRuntime.cancelBotPath then
+				WeaponPackRuntime.cancelBotPath(
+					bot
+				)
+			end
+
+			bot.seekingPlayer =
+				false
+
+			if bot.humanoid
+				and bot.root
+				and bot.root.Parent then
+
+				bot.humanoid:MoveTo(
+					bot.root.Position
+				)
+			end
+		else
+			bot.nextMoveUpdate =
+				0
+
+			bot.nextChange =
+				0
+		end
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+	end)
+
+	stopMoveButton.MouseButton1Click:Connect(function()
+		local bot =
+			WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+		if not bot then
+			return
+		end
+
+		bot.movementStopped =
+			not (
+				bot.movementStopped == true
+			)
+
+		if bot.movementStopped == true then
+			if WeaponPackRuntime.cancelBotPath then
+				WeaponPackRuntime.cancelBotPath(
+					bot
+				)
+			end
+
+			bot.seekingPlayer =
+				false
+
+			if bot.humanoid
+				and bot.root
+				and bot.root.Parent then
+
+				bot.humanoid:MoveTo(
+					bot.root.Position
+				)
+
+				local velocity =
+					bot.root.AssemblyLinearVelocity
+
+				bot.root.AssemblyLinearVelocity =
+					Vector3.new(
+						0,
+						velocity.Y,
+						0
+					)
+
+				bot.root.AssemblyAngularVelocity =
+					Vector3.zero
+			end
+		else
+			-- Resume movement without changing Follow/Animation/etc.
+			bot.nextMoveUpdate =
+				0
+
+			bot.nextChange =
+				0
+
+			bot.nextIdleMove =
+				0
+		end
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+	end)
+
+	gunTab.MouseButton1Click:Connect(function()
+		WeaponPackRuntime.ControllerUI.SelectedBotWeaponCategory =
+			"Gun"
+
+		WeaponPackRuntime.ControllerUI.RebuildBotCustomizeWeaponList()
+	end)
+
+	knifeTab.MouseButton1Click:Connect(function()
+		WeaponPackRuntime.ControllerUI.SelectedBotWeaponCategory =
+			"Knife"
+
+		WeaponPackRuntime.ControllerUI.RebuildBotCustomizeWeaponList()
+	end)
+
+	removeWeaponButton.MouseButton1Click:Connect(function()
+		local bot =
+			WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+
+		if not bot then
+			weaponStatusLabel.Text =
+				"Select a bot first."
+
+			return
+		end
+
+		if not WeaponPackRuntime.RemoveBotCustomWeapons then
+			weaponStatusLabel.Text =
+				"Remove function is not ready."
+
+			return
+		end
+
+		local ok,
+			message =
+			WeaponPackRuntime.RemoveBotCustomWeapons(
+				bot
+			)
+
+		weaponStatusLabel.Text =
+			tostring(
+				message
+			)
+
+		weaponStatusLabel.TextColor3 =
+			ok
+				and Color3.fromRGB(
+					100,
+					225,
+					135
+				)
+				or Color3.fromRGB(
+					235,
+					95,
+					110
+				)
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeControls()
+	end)
+
+	closeButton.MouseButton1Click:Connect(function()
+		popup.Visible =
+			false
+
+		targetMenu.Visible =
+			false
+	end)
+
+	WeaponPackRuntime.ControllerUI.CustomizeBotsButton.MouseButton1Click:Connect(function()
+		popup.Visible =
+			not popup.Visible
+
+		targetMenu.Visible =
+			false
+
+		if popup.Visible then
+			WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets()
+			WeaponPackRuntime.ControllerUI.RebuildBotCustomizeWeaponList()
+		end
+	end)
+
+	local dragging =
+		false
+
+	local dragStart =
+		nil
+
+	local startPosition =
+		nil
+
+	header.InputBegan:Connect(function(input)
+		if input.UserInputType
+				== Enum.UserInputType.MouseButton1
+			or input.UserInputType
+				== Enum.UserInputType.Touch then
+
+			dragging =
+				true
+
+			dragStart =
+				input.Position
+
+			startPosition =
+				popup.Position
+		end
+	end)
+
+	local resizing =
+		false
+
+	local resizeStart =
+		nil
+
+	local startSize =
+		nil
+
+	resizeGrip.InputBegan:Connect(function(input)
+		if input.UserInputType
+				== Enum.UserInputType.MouseButton1
+			or input.UserInputType
+				== Enum.UserInputType.Touch then
+
+			resizing =
+				true
+
+			resizeStart =
+				input.Position
+
+			startSize =
+				popup.AbsoluteSize
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging
+			and (
+				input.UserInputType
+					== Enum.UserInputType.MouseMovement
+				or input.UserInputType
+					== Enum.UserInputType.Touch
+			) then
+
+			local delta =
+				input.Position
+				- dragStart
+
+			popup.Position =
+				UDim2.new(
+					startPosition.X.Scale,
+					startPosition.X.Offset + delta.X,
+					startPosition.Y.Scale,
+					startPosition.Y.Offset + delta.Y
+				)
+		end
+
+		if resizing
+			and (
+				input.UserInputType
+					== Enum.UserInputType.MouseMovement
+				or input.UserInputType
+					== Enum.UserInputType.Touch
+			) then
+
+			local delta =
+				input.Position
+				- resizeStart
+
+			local viewport =
+				workspace.CurrentCamera
+				and workspace.CurrentCamera.ViewportSize
+				or Vector2.new(
+					1920,
+					1080
+				)
+
+			popup.Size =
+				UDim2.fromOffset(
+					math.clamp(
+						startSize.X + delta.X,
+						430,
+						math.max(
+							430,
+							viewport.X - 40
+						)
+					),
+					math.clamp(
+						startSize.Y + delta.Y,
+						524,
+						math.max(
+							524,
+							viewport.Y - 40
+						)
+					)
+				)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType
+				== Enum.UserInputType.MouseButton1
+			or input.UserInputType
+				== Enum.UserInputType.Touch then
+
+			dragging =
+				false
+
+			resizing =
+				false
+		end
+	end)
+
+	WeaponPackRuntime.ControllerUI.RebuildBotCustomizeWeaponList()
+end)
 
 --------------------------------------------------
 -- WEAPONS TAB
@@ -9542,6 +14992,458 @@ local function holsterWeapon(character, weaponName, slotModelName)
 
 	return true
 end
+
+--------------------------------------------------
+-- EXACT MM2 STARTER WEAPONS FOR BOTS
+--
+-- Captured from the user's real MM2 DisplayRefGun / DisplayRefKnife:
+--   Starter Gun:
+--     Mesh    79401392
+--     Texture 91723031
+--     Mesh scale 1.6
+--   Starter Knife:
+--     Mesh    121944778
+--     Texture 121944805
+--     Mesh scale 1.0
+--
+-- MM2's starter display parts are centered directly on GunBelt/KnifeBelt.
+--------------------------------------------------
+
+WeaponPackRuntime.ClearBotStarterWeaponSlot =
+	function(character, weaponType)
+		if not character then
+			return
+		end
+
+		local wantedName =
+			weaponType == "Gun"
+				and "MM2StarterGun"
+				or "MM2StarterKnife"
+
+		local existing =
+			character:FindFirstChild(
+				wantedName
+			)
+
+		if existing then
+			pcall(function()
+				existing:Destroy()
+			end)
+		end
+
+		-- Extra safety if an older build left a differently named copy.
+		for _, child in ipairs(
+			character:GetChildren()
+		) do
+			if child:GetAttribute(
+					"BAPMM2StarterWeapon"
+				) == true
+				and child:GetAttribute(
+					"BAPMM2StarterWeaponType"
+				) == weaponType then
+
+				pcall(function()
+					child:Destroy()
+				end)
+			end
+		end
+	end
+
+WeaponPackRuntime.ClearBotStarterWeapons =
+	function(character)
+		WeaponPackRuntime.ClearBotStarterWeaponSlot(
+			character,
+			"Gun"
+		)
+
+		WeaponPackRuntime.ClearBotStarterWeaponSlot(
+			character,
+			"Knife"
+		)
+	end
+
+WeaponPackRuntime.CreateBotStarterWeapon =
+	function(character, weaponType)
+		if not character
+			or not character.Parent then
+
+			return false,
+				"character missing"
+		end
+
+		WeaponPackRuntime.syncBotWeaponAttachments(
+			character
+		)
+
+		local isGun =
+			weaponType == "Gun"
+
+		local placement =
+			isGun
+				and "WaistRight"
+				or "WaistLeft"
+
+		local bodyAttachment =
+			findBodyPlacementAttachment(
+				character,
+				placement
+			)
+
+		if not bodyAttachment then
+			return false,
+				isGun
+					and "GunBelt missing"
+					or "KnifeBelt missing"
+		end
+
+		WeaponPackRuntime.ClearBotStarterWeaponSlot(
+			character,
+			weaponType
+		)
+
+		local model =
+			Instance.new(
+				"Model"
+			)
+
+		model.Name =
+			isGun
+				and "MM2StarterGun"
+				or "MM2StarterKnife"
+
+		model:SetAttribute(
+			"BAPMM2StarterWeapon",
+			true
+		)
+
+		model:SetAttribute(
+			"BAPMM2StarterWeaponType",
+			weaponType
+		)
+
+		local part =
+			Instance.new(
+				"Part"
+			)
+
+		part.Name =
+			isGun
+				and "GunDisplay"
+				or "KnifeDisplay"
+
+		part.Size =
+			isGun
+				and Vector3.new(
+					0.20000000298023224,
+					1.8300001621246338,
+					1.0299999713897705
+				)
+				or Vector3.new(
+					0.4000000059604645,
+					3,
+					0.699999988079071
+				)
+
+		part.Color =
+			Color3.new(
+				0.6392157077789307,
+				0.6352941393852234,
+				0.6470588445663452
+			)
+
+		part.Material =
+			isGun
+				and Enum.Material.SmoothPlastic
+				or Enum.Material.Plastic
+
+		part.Transparency =
+			0
+
+		part.Anchored =
+			false
+
+		part.CanCollide =
+			false
+
+		part.CanTouch =
+			false
+
+		part.CanQuery =
+			false
+
+		part.Massless =
+			true
+
+		part:SetAttribute(
+			"BAPMM2StarterWeapon",
+			true
+		)
+
+		part:SetAttribute(
+			"BAPMM2StarterWeaponType",
+			weaponType
+		)
+
+		part.Parent =
+			model
+
+		local mesh =
+			Instance.new(
+				"SpecialMesh"
+			)
+
+		mesh.Name =
+			"Mesh"
+
+		mesh.MeshType =
+			Enum.MeshType.FileMesh
+
+		mesh.MeshId =
+			isGun
+				and "rbxassetid://79401392"
+				or "rbxassetid://121944778"
+
+		mesh.TextureId =
+			isGun
+				and "rbxassetid://91723031"
+				or "rbxassetid://121944805"
+
+		mesh.Scale =
+			isGun
+				and Vector3.new(
+					1.6,
+					1.6,
+					1.6
+				)
+				or Vector3.new(
+					1,
+					1,
+					1
+				)
+
+		mesh.Offset =
+			Vector3.zero
+
+		mesh.VertexColor =
+			Vector3.new(
+				1,
+				1,
+				1
+			)
+
+		mesh.Parent =
+			part
+
+		-- MM2's real Workspace.WeaponDisplays parts contain an Attachment
+		-- at identity. Keep that same structure.
+		local displayAttachment =
+			Instance.new(
+				"Attachment"
+			)
+
+		displayAttachment.Name =
+			"Attachment"
+
+		displayAttachment.CFrame =
+			CFrame.new()
+
+		displayAttachment.Parent =
+			part
+
+		model.PrimaryPart =
+			part
+
+		model.Parent =
+			character
+
+		-- The scanner showed the display part and GunBelt/KnifeBelt are
+		-- effectively the same transform, so align them directly.
+		part.CFrame =
+			bodyAttachment.WorldCFrame
+
+		local weld =
+			Instance.new(
+				"WeldConstraint"
+			)
+
+		weld.Name =
+			"StarterHolsterWeld"
+
+		weld.Part0 =
+			bodyAttachment.Parent
+
+		weld.Part1 =
+			part
+
+		weld.Parent =
+			part
+
+		return true
+	end
+
+WeaponPackRuntime.RestoreBotStarterWeapons =
+	function(bot)
+		if not bot
+			or not bot.model
+			or not bot.model.Parent then
+
+			return false,
+				"Selected bot is no longer spawned."
+		end
+
+		-- Remove only script-selected custom weapon slots first.
+		clearHolsteredWeapon(
+			bot.model,
+			"HolsteredGun"
+		)
+
+		clearHolsteredWeapon(
+			bot.model,
+			"HolsteredKnife"
+		)
+
+		WeaponPackRuntime.ClearBotStarterWeapons(
+			bot.model
+		)
+
+		local gunOk,
+			gunErr =
+			WeaponPackRuntime.CreateBotStarterWeapon(
+				bot.model,
+				"Gun"
+			)
+
+		local knifeOk,
+			knifeErr =
+			WeaponPackRuntime.CreateBotStarterWeapon(
+				bot.model,
+				"Knife"
+			)
+
+		bot.gunName =
+			nil
+
+		bot.knifeName =
+			nil
+
+		bot.manualWeaponControl =
+			true
+
+		bot.keepStarterWeapons =
+			true
+
+		if not gunOk
+			or not knifeOk then
+
+			return false,
+				"Starter restore incomplete: "
+				.. tostring(
+					gunErr
+					or knifeErr
+					or "unknown error"
+				)
+		end
+
+		return true,
+			"MM2 starter gun + knife restored."
+	end
+
+--------------------------------------------------
+-- PER-BOT CUSTOM WEAPON CONTROL
+--------------------------------------------------
+
+WeaponPackRuntime.SetBotCustomWeapon =
+	function(bot, weaponName)
+		if not bot
+			or not bot.model
+			or not bot.model.Parent then
+
+			return false,
+				"Selected bot is no longer spawned."
+		end
+
+		if WeaponPackRuntime.PLAYER_WEAPON_EQUIP_DISABLED[
+			weaponName
+		] then
+
+			return false,
+				"That weapon is disabled in WEP EQUIP."
+		end
+
+		local weaponType =
+			WeaponPackRuntime.WEAPON_TYPE_HINTS[
+				weaponName
+			]
+			or (
+				weaponName == "Harvester"
+					and "Gun"
+					or "Knife"
+			)
+
+		local slotName =
+			weaponType == "Gun"
+				and "HolsteredGun"
+				or "HolsteredKnife"
+
+		local ok,
+			err =
+			holsterWeapon(
+				bot.model,
+				weaponName,
+				slotName
+			)
+
+		if not ok then
+			return false,
+				"Could not equip "
+				.. tostring(
+					weaponName
+				)
+				.. ": "
+				.. tostring(
+					err
+				)
+		end
+
+		-- Replace only the matching starter slot. If the bot still has
+		-- the opposite starter weapon, leave that one alone.
+		WeaponPackRuntime.ClearBotStarterWeaponSlot(
+			bot.model,
+			weaponType
+		)
+
+		bot.keepStarterWeapons =
+			false
+
+		bot.manualWeaponControl =
+			true
+
+		if weaponType == "Gun" then
+			bot.gunName =
+				weaponName
+		else
+			bot.knifeName =
+				weaponName
+		end
+
+		return true,
+			"Equipped "
+			.. tostring(
+				weaponName
+			)
+			.. " on "
+			.. tostring(
+				bot.username
+				or "bot"
+			)
+	end
+
+WeaponPackRuntime.RemoveBotCustomWeapons =
+	function(bot)
+		return WeaponPackRuntime.RestoreBotStarterWeapons(
+			bot
+		)
+	end
 
 
 --------------------------------------------------
@@ -13306,8 +19208,17 @@ local function updateLabels()
 	distanceLabel.Text =
 		"DISTANCE:  " .. followDistance
 
-	chatButton.Text =
-		"CHAT: " .. (chatEnabled and "ON" or "OFF")
+	if WeaponPackRuntime.ControllerUI
+		and WeaponPackRuntime.ControllerUI.CustomizeChatButton then
+
+		WeaponPackRuntime.ControllerUI.CustomizeChatButton.Text =
+			"CHAT: "
+			.. (
+				chatEnabled
+					and "ON"
+					or "OFF"
+			)
+	end
 
 end
 
@@ -14198,7 +20109,9 @@ local function startRoundSeek(bot)
 		while running
 			and bot.model
 			and bot.model.Parent
-			and bot.seekingPlayer do
+			and bot.seekingPlayer
+			and bot.followEnabled ~= false
+			and bot.movementStopped ~= true do
 
 			local character =
 				player.Character
@@ -14281,8 +20194,6 @@ local function scatterBotsForRound(playerRoot)
 				bot
 			)
 
-			bot.seekingPlayer = true
-
 			bot.nextIdleMove =
 				time() +
 				math.random(
@@ -14290,7 +20201,23 @@ local function scatterBotsForRound(playerRoot)
 					IDLE_MOVE_MAX
 				)
 
-			startRoundSeek(bot)
+			if bot.followEnabled == false
+				or bot.movementStopped == true then
+
+				bot.seekingPlayer =
+					false
+
+				playBotIdle(
+					bot
+				)
+			else
+				bot.seekingPlayer =
+					true
+
+				startRoundSeek(
+					bot
+				)
+			end
 		end
 	end
 
@@ -14352,6 +20279,17 @@ WeaponPackRuntime.equipBotDualLoadout =
 			return
 		end
 
+		if bot.keepStarterWeapons == true then
+			WeaponPackRuntime.RestoreBotStarterWeapons(
+				bot
+			)
+
+			return
+		end
+
+		local manualControl =
+			bot.manualWeaponControl == true
+
 		local gunName =
 			keepExistingNames
 			and bot.gunName
@@ -14390,6 +20328,7 @@ WeaponPackRuntime.equipBotDualLoadout =
 		end
 
 		if not gunName
+			and not manualControl
 			and #WeaponPackRuntime.BOT_GUN_POOL > 0 then
 
 			gunName =
@@ -14402,6 +20341,7 @@ WeaponPackRuntime.equipBotDualLoadout =
 		end
 
 		if not knifeName
+			and not manualControl
 			and #WeaponPackRuntime.BOT_KNIFE_POOL > 0 then
 
 			knifeName =
@@ -14527,7 +20467,7 @@ WeaponPackRuntime.equipBotDualLoadout =
 -- CREATE BOT
 --------------------------------------------------
 
-local function createBot(number, forcedAvatar)
+local function createBot(number, forcedAvatar, persistentSpawn)
 
 	local character = player.Character
 	if not character then return end
@@ -14626,6 +20566,12 @@ local function createBot(number, forcedAvatar)
 		number = number,
 		userId = userId,
 		username = username,
+
+		-- Bots manually spawned through the username / user ID box are
+		-- persistent and are never selected by automatic bot rotation.
+		persistentSpawn =
+			persistentSpawn == true,
+
 		sideOffset = 0,
 		backOffset = 8,
 		nextChange = 0,
@@ -14705,6 +20651,14 @@ local function createBot(number, forcedAvatar)
 		gunName = nil,
 		knifeName = nil,
 
+		-- Per-bot customization state.
+		manualWeaponControl = false,
+		keepStarterWeapons = false,
+		animationsEnabled = true,
+		followEnabled = true,
+		movementStopped = false,
+		manualChatUntil = 0,
+
 		animations = botAnimations,
 
 		text = nil,
@@ -14728,7 +20682,8 @@ local function createBot(number, forcedAvatar)
 				playBotWalk(bot)
 
 				-- Sync leg speed to actual movement speed.
-				if bot.animations
+				if bot.animationsEnabled ~= false
+					and bot.animations
 					and bot.animations.walk then
 
 					local animSpeed =
@@ -14999,6 +20954,14 @@ local function createBot(number, forcedAvatar)
 
 	table.insert(bots, bot)
 
+	if WeaponPackRuntime.ControllerUI
+		and WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets
+		and WeaponPackRuntime.ControllerUI.BotCustomizePopup
+		and WeaponPackRuntime.ControllerUI.BotCustomizePopup.Visible then
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets()
+	end
+
 	-- Start with this bot's own idle style.
 	playBotIdle(bot)
 
@@ -15030,7 +20993,15 @@ local function createBot(number, forcedAvatar)
 				break
 			end
 
-			if chatEnabled then
+			local manualChatActive =
+				time()
+				< (
+					bot.manualChatUntil
+					or 0
+				)
+
+			if chatEnabled
+				and not manualChatActive then
 
 				local message =
 					messages[
@@ -15045,7 +21016,9 @@ local function createBot(number, forcedAvatar)
 				-- Don't replace the message before its 15 seconds finish.
 				task.wait(15)
 
-			else
+			elseif not chatEnabled
+				and not manualChatActive then
+
 				hideChatBubble(true)
 			end
 
@@ -15091,7 +21064,8 @@ WeaponPackRuntime.SpawnAvatarFromUI = function(entry)
 
 	createBot(
 		previousCount + 1,
-		avatar
+		avatar,
+		true
 	)
 
 	if #bots > previousCount then
@@ -15146,6 +21120,15 @@ local function removeBots()
 
 	table.clear(bots)
 
+	if WeaponPackRuntime.ControllerUI
+		and WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets then
+
+		WeaponPackRuntime.ControllerUI.SelectedCustomizeBot =
+			nil
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets()
+	end
+
 end
 
 --------------------------------------------------
@@ -15196,6 +21179,21 @@ local function removeSingleBot(index)
 
 	table.remove(bots, index)
 
+	if WeaponPackRuntime.ControllerUI
+		and WeaponPackRuntime.ControllerUI.SelectedCustomizeBot == bot then
+
+		WeaponPackRuntime.ControllerUI.SelectedCustomizeBot =
+			nil
+	end
+
+	if WeaponPackRuntime.ControllerUI
+		and WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets
+		and WeaponPackRuntime.ControllerUI.BotCustomizePopup
+		and WeaponPackRuntime.ControllerUI.BotCustomizePopup.Visible then
+
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets()
+	end
+
 	return bot
 end
 
@@ -15204,45 +21202,61 @@ local function rotateTwoBots()
 		return
 	end
 
-	-- Pick two DISTINCT currently spawned bots before replacing either one.
-	-- They are replaced one by one, not both at the exact same moment.
-	local firstIndex =
-		math.random(
-			1,
-			#bots
-		)
+	-- Only automatically-created bots participate in rotation.
+	-- A bot spawned manually through the username / user ID SPAWN box
+	-- stays alive until the user deletes bots themselves.
+	local rotatableNumbers =
+		{}
 
-	local firstBot =
-		bots[firstIndex]
+	for _, bot in ipairs(
+		bots
+	) do
+		if bot.persistentSpawn ~= true
+			and bot.model
+			and bot.model.Parent then
 
-	if not firstBot then
+			table.insert(
+				rotatableNumbers,
+				bot.number
+			)
+		end
+	end
+
+	if #rotatableNumbers == 0 then
 		return
 	end
 
+	-- Pick up to two DISTINCT rotatable bots.
+	local firstPick =
+		math.random(
+			1,
+			#rotatableNumbers
+		)
+
 	local targetNumbers = {
-		firstBot.number,
+		rotatableNumbers[
+			firstPick
+		],
 	}
 
-	if #bots >= 2 then
-		local secondIndex =
+	if #rotatableNumbers >= 2 then
+		local secondPick =
 			math.random(
 				1,
-				#bots - 1
+				#rotatableNumbers - 1
 			)
 
-		if secondIndex >= firstIndex then
-			secondIndex += 1
+		if secondPick >= firstPick then
+			secondPick +=
+				1
 		end
 
-		local secondBot =
-			bots[secondIndex]
-
-		if secondBot then
-			table.insert(
-				targetNumbers,
-				secondBot.number
-			)
-		end
+		table.insert(
+			targetNumbers,
+			rotatableNumbers[
+				secondPick
+			]
+		)
 	end
 
 	-- Block both outgoing avatars for this whole rotation so the two
@@ -15288,7 +21302,8 @@ local function rotateTwoBots()
 		end
 
 		if oldBot
-			and currentIndex then
+			and currentIndex
+			and oldBot.persistentSpawn ~= true then
 
 			local replacement =
 				getUnusedReplacementAvatar(
@@ -15314,7 +21329,8 @@ local function rotateTwoBots()
 				if running then
 					createBot(
 						botNumber,
-						replacement
+						replacement,
+						false
 					)
 				end
 			else
@@ -15492,6 +21508,62 @@ RunService.Heartbeat:Connect(function()
 
 		local humanoid =
 			bot.humanoid
+
+		-- Dedicated movement pause. This does not change Follow,
+		-- Animation, weapons, chat, or any other bot setting.
+		if bot.movementStopped == true then
+			WeaponPackRuntime.cancelBotPath(
+				bot
+			)
+
+			bot.seekingPlayer =
+				false
+
+			humanoid:MoveTo(
+				root.Position
+			)
+
+			local velocity =
+				root.AssemblyLinearVelocity
+
+			root.AssemblyLinearVelocity =
+				Vector3.new(
+					0,
+					velocity.Y,
+					0
+				)
+
+			root.AssemblyAngularVelocity =
+				Vector3.zero
+
+			playBotIdle(
+				bot
+			)
+
+			continue
+		end
+
+		if bot.followEnabled == false then
+			WeaponPackRuntime.cancelBotPath(
+				bot
+			)
+
+			bot.seekingPlayer =
+				false
+
+			humanoid.WalkSpeed =
+				WALK_SPEED
+
+			humanoid:MoveTo(
+				root.Position
+			)
+
+			playBotIdle(
+				bot
+			)
+
+			continue
+		end
 
 		--------------------------------------------------
 		-- RANDOM INDEPENDENT JUMPS
@@ -15788,30 +21860,6 @@ end)
 
 stopButton.MouseButton1Click:Connect(function()
 	stopBots()
-end)
-
-chatButton.MouseButton1Click:Connect(function()
-
-	chatEnabled = not chatEnabled
-
-	updateLabels()
-
-	if not chatEnabled then
-
-		for _, bot in ipairs(bots) do
-
-			if bot.hideChatBubble then
-				bot.chatSerial += 1
-				bot.hideChatBubble(true)
-			elseif bot.text then
-				bot.text.Text = ""
-				bot.text.Visible = false
-			end
-
-		end
-
-	end
-
 end)
 
 --------------------------------------------------
