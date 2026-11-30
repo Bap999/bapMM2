@@ -916,6 +916,20 @@ WeaponPackRuntime.WEAPON_TYPE_HINTS = {
 --------------------------------------------------
 
 WeaponPackRuntime.BOT_WEAPON_EXCLUDED = {
+	-- 2026 weapons: exclude both standard and Chroma from BOT pools only.
+	["emberbow"] = true,
+	["chromaemberbow"] = true,
+	["emberscythe"] = true,
+	["chromaemberscythe"] = true,
+	["embersickle"] = true,
+	["chromaembersickle"] = true,
+	["immortal"] = true,
+	["chromaimmortal"] = true,
+	["mortal"] = true,
+	["chromamortal"] = true,
+	-- Nik's Scythe (internal-name variants).
+	["niksscythe"] = true,
+	["nikscythe"] = true,
 	["darkshot"] = true,
 	["evergun"] = true,
 	["evergreen"] = true,
@@ -937,6 +951,33 @@ WeaponPackRuntime.BOT_WEAPON_EXCLUDED = {
     ["icepiercer"] = true,
 	["blizzardchroma"] = true,
 }
+
+-- BOT-ONLY VISUAL SAFETY GUARD: never equip an unmeshed placeholder Part.
+-- This does not change player inventory, trades, or existing weapon data.
+function WeaponPackRuntime.BotToolHasUsableVisual(toolOrPart)
+    if not toolOrPart then return false end
+    local root = toolOrPart:IsA("Tool") and toolOrPart:FindFirstChild("Handle") or toolOrPart
+    if not root or not root:IsA("BasePart") then return false end
+    local function hasMesh(part)
+        if part:IsA("MeshPart") then
+            local ok, id = pcall(function() return part.MeshId end)
+            return ok and type(id) == "string" and id ~= ""
+        end
+        for _, node in ipairs(part:GetDescendants()) do
+            if node:IsA("SpecialMesh") then
+                if node.MeshType ~= Enum.MeshType.FileMesh or node.MeshId ~= "" then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    if hasMesh(root) then return true end
+    for _, node in ipairs(root:GetDescendants()) do
+        if node:IsA("BasePart") and hasMesh(node) then return true end
+    end
+    return false
+end
 
 function WeaponPackRuntime.IsBotWeaponExcluded(value)
 	local normalized =
@@ -3865,6 +3906,14 @@ local function setActiveTab(tabName)
 	WeaponPackRuntime.ControllerUI.SpawnerPage.Visible =
 		spawnerActive
 
+	if not spawnerActive and WeaponPackRuntime.ControllerUI.SpawnerWeaponPopup then
+		WeaponPackRuntime.ControllerUI.SpawnerWeaponPopup.Visible = false
+	end
+
+	if spawnerActive and WeaponPackRuntime.ControllerUI.RefreshSpawnerWeaponList then
+		task.defer(WeaponPackRuntime.ControllerUI.RefreshSpawnerWeaponList)
+	end
+
 	WeaponPackRuntime.ControllerUI.TradePage.Visible =
 		tradeActive
 
@@ -4979,15 +5028,6 @@ WeaponPackRuntime.ControllerUI.BuildBotWeaponPicker = function()
 						and not WeaponPackRuntime.RealisticSpawner.IsExcludedItem(
 							itemId,
 							data
-						)
-						and not WeaponPackRuntime.IsBotWeaponExcluded(
-							itemId
-						)
-						and not WeaponPackRuntime.IsBotWeaponExcluded(
-							getDisplayName(
-								itemId,
-								data
-							)
 						)
 						and not seen[
 							tostring(
@@ -10846,6 +10886,328 @@ end
 
 WeaponPackRuntime.RealisticSpawner.StartWatcher()
 
+--------------------------------------------------
+-- GRID WEAPON SPAWNER (CLIENT-SIDE PREVIEW)
+-- Uses the same eligible catalog as BOT WEAPONS.
+--------------------------------------------------
+do
+    local ui = WeaponPackRuntime.ControllerUI
+    local spawner = WeaponPackRuntime.RealisticSpawner
+    local page = ui.SpawnerPage
+    -- Open weapon selection in its own floating window, like BOT WEAPONS.
+    local screen = Instance.new("ScreenGui")
+    screen.Name = "BAPSpawnerWeaponPickerGui"
+    screen.ResetOnSpawn = false
+    screen.IgnoreGuiInset = true
+    screen.DisplayOrder = 81
+    screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    screen.Parent = player:WaitForChild("PlayerGui")
+    ui.SpawnerWeaponPickerGui = screen
+
+    local popup = Instance.new("Frame")
+    popup.Name = "SpawnerWeaponPopup"
+    popup.Size = UDim2.fromOffset(540, 540)
+    popup.AnchorPoint = Vector2.new(0.5, 0.5)
+    popup.Position = UDim2.fromScale(0.5, 0.5)
+    popup.BackgroundColor3 = Color3.fromRGB(5, 4, 6)
+    popup.BorderSizePixel = 0
+    popup.Visible = false
+    popup.Active = true
+    popup.Parent = screen
+    ui.SpawnerWeaponPopup = popup
+    Instance.new("UICorner", popup).CornerRadius = UDim.new(0, 6)
+    local popupBorder = Instance.new("UIStroke")
+    popupBorder.Color = Color3.fromRGB(145, 8, 24)
+    popupBorder.Thickness = 2
+    popupBorder.Parent = popup
+
+    local header = Instance.new("Frame")
+    header.Size = UDim2.new(1, 0, 0, 42)
+    header.BackgroundColor3 = Color3.fromRGB(14, 7, 10)
+    header.BorderSizePixel = 0
+    header.Active = true
+    header.Parent = popup
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -60, 1, 0)
+    title.Position = UDim2.fromOffset(12, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "SPAWNER WEAPONS"
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 16
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.TextColor3 = Color3.fromRGB(240, 226, 230)
+    title.Parent = header
+    local close = createButton("X", UDim2.new(1, -44, 0, 6), UDim2.fromOffset(38, 30), header)
+    close.MouseButton1Click:Connect(function() popup.Visible = false end)
+
+    -- Keep the three original Spawner controls on the Spawner page.
+    local openPicker = createButton("SPAWNER WEAPONS", UDim2.fromOffset(6, 242), UDim2.new(1, -12, 0, 46), page)
+    openPicker.TextSize = 15
+    ui.SpawnerWeaponsButton = openPicker
+    openPicker.MouseButton1Click:Connect(function()
+        if ui.BotWeaponPopup then ui.BotWeaponPopup.Visible = false end
+        popup.Visible = true
+        if ui.RefreshSpawnerWeaponList then task.defer(ui.RefreshSpawnerWeaponList) end
+    end)
+
+    local content = Instance.new("Frame")
+    content.Name = "SpawnerPickerContent"
+    content.Position = UDim2.fromOffset(10, 48)
+    content.Size = UDim2.new(1, -20, 1, -58)
+    content.BackgroundTransparency = 1
+    content.Parent = popup
+
+    -- Drag the popup using the header.
+    local dragging, dragStart, popupStart = false, nil, nil
+    header.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            popupStart = popup.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            popup.Position = UDim2.new(popupStart.X.Scale, popupStart.X.Offset + delta.X, popupStart.Y.Scale, popupStart.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+    end)
+
+    local function makeLabel(txt, y, h)
+        local lbl = Instance.new("TextLabel")
+        lbl.BackgroundTransparency = 1
+        lbl.Size = UDim2.new(1, -12, 0, h)
+        lbl.Position = UDim2.fromOffset(6, y)
+        lbl.Font = Enum.Font.GothamBold
+        lbl.Text = txt
+        lbl.TextSize = 13
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextColor3 = Color3.fromRGB(235, 220, 225)
+        lbl.Parent = content
+        return lbl
+    end
+    makeLabel("CHOOSE WEAPON", 0, 21)
+    local search = Instance.new("TextBox")
+    search.Name = "WeaponSearch"
+    search.Position = UDim2.fromOffset(6, 24)
+    search.Size = UDim2.new(1, -12, 0, 36)
+    search.BackgroundColor3 = Color3.fromRGB(14, 7, 10)
+    search.BorderSizePixel = 0
+    search.Font = Enum.Font.Gotham
+    search.TextSize = 13
+    search.PlaceholderText = "SEARCH WEAPONS..."
+    search.PlaceholderColor3 = Color3.fromRGB(145, 125, 133)
+    search.TextColor3 = Color3.fromRGB(245, 235, 238)
+    search.Text = ""
+    search.ClearTextOnFocus = false
+    search.Parent = content
+    Instance.new("UICorner", search).CornerRadius = UDim.new(0, 3)
+
+    local list = Instance.new("ScrollingFrame")
+    list.Name = "WeaponGrid"
+    list.Position = UDim2.fromOffset(6, 68)
+    list.Size = UDim2.new(1, -12, 0, 286)
+    list.BackgroundColor3 = Color3.fromRGB(10, 5, 8)
+    list.BorderSizePixel = 0
+    list.ScrollBarThickness = 4
+    list.ScrollBarImageColor3 = Color3.fromRGB(145, 20, 42)
+    list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    list.CanvasSize = UDim2.fromOffset(0, 0)
+    list.Parent = content
+    Instance.new("UICorner", list).CornerRadius = UDim.new(0, 3)
+    local grid = Instance.new("UIGridLayout")
+    grid.Name = "FourColumnGrid"
+    grid.SortOrder = Enum.SortOrder.LayoutOrder
+    grid.FillDirectionMaxCells = 4
+    grid.CellPadding = UDim2.fromOffset(4, 5)
+    grid.Parent = list
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 4)
+    pad.PaddingTop = UDim.new(0, 5)
+    pad.PaddingRight = UDim.new(0, 4)
+    pad.PaddingBottom = UDim.new(0, 5)
+    pad.Parent = list
+    local function resizeGrid()
+        local available = math.max(160, list.AbsoluteSize.X - 15)
+        grid.CellSize = UDim2.fromOffset(math.max(35, math.floor((available - 12) / 4)), 108)
+    end
+    list:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeGrid)
+    task.defer(resizeGrid)
+
+    local chosen = makeLabel("SELECTED: NONE", 360, 23)
+    chosen.TextTruncate = Enum.TextTruncate.AtEnd
+    local amountLabel = makeLabel("AMOUNT: 1", 388, 32)
+    amountLabel.Size = UDim2.fromOffset(108, 32)
+    local minus = createButton("-", UDim2.fromOffset(113, 387), UDim2.fromOffset(42, 36), content)
+    local plus = createButton("+", UDim2.fromOffset(163, 387), UDim2.fromOffset(42, 36), content)
+    local spawn = createButton("SPAWN SELECTED", UDim2.fromOffset(6, 427), UDim2.new(1, -12, 0, 40), content)
+    local feedback = makeLabel("", 467, 18)
+    feedback.TextSize = 11
+
+    local state = {amount = 1, selected = nil, cards = {}, entries = {}}
+    ui.WeaponPicker = state
+    minus.MouseButton1Click:Connect(function()
+        state.amount = math.max(1, state.amount - 1)
+        amountLabel.Text = "AMOUNT: " .. state.amount
+    end)
+    plus.MouseButton1Click:Connect(function()
+        state.amount = math.min(10, state.amount + 1)
+        amountLabel.Text = "AMOUNT: " .. state.amount
+    end)
+
+    -- The same exact icon sources as the existing Bot Weapons popup:
+    -- MM2 DisplayItem first, then icons exposed by MM2 Sync.
+    local function getImage(entry)
+        local trade = WeaponPackRuntime.FakeTrade
+        if trade and trade.LoadModules and trade.LoadModules() then
+            local tradeModule = trade.TradeModule
+            local itemModule = trade.ItemModule
+            local gui = tradeModule and tradeModule.GUI
+            local theirOffer = gui and gui.TheirOffer
+            local container = theirOffer and theirOffer:FindFirstChild("Container")
+            local template = container and container:FindFirstChild("NewItem1")
+            if template and itemModule and itemModule.DisplayItem then
+                local probe = template:Clone()
+                probe.Name = "SpawnerIconProbe"
+                probe.Visible = false
+                probe.Parent = popup
+                local itemData = trade.CopyItemData(entry.id, entry.itemType, 1)
+                if itemData then
+                    pcall(function() itemModule.DisplayItem(probe, itemData) end)
+                    local icon = probe:FindFirstChild("Icon", true)
+                    if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) and icon.Image ~= "" then
+                        local result = icon.Image
+                        probe:Destroy()
+                        return result
+                    end
+                end
+                probe:Destroy()
+            end
+        end
+        for _, key in ipairs({"Image", "ImageId", "ImageID", "Icon", "IconId", "IconID", "Texture", "TextureId", "TextureID"}) do
+            local id = tostring((entry.data or {})[key] or ""):match("(%d+)")
+            if id then return "rbxassetid://" .. id end
+        end
+        return ""
+    end
+
+    local function refreshFilter()
+        local q = search.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+        local index = 0
+        for _, card in ipairs(state.cards) do
+            local entry = card.Entry
+            local visible = q == "" or entry.name:lower():find(q, 1, true) ~= nil or tostring(entry.id):lower():find(q, 1, true) ~= nil
+            card.Frame.Visible = visible
+            if visible then
+                index += 1
+                card.Frame.LayoutOrder = index
+            end
+        end
+        list.CanvasPosition = Vector2.zero
+    end
+    search:GetPropertyChangedSignal("Text"):Connect(refreshFilter)
+
+    local function refreshList()
+        for _, card in ipairs(state.cards) do card.Frame:Destroy() end
+        table.clear(state.cards)
+        if not spawner.LoadModules() then
+            feedback.Text = "WEAPON DATA UNAVAILABLE"
+            return
+        end
+        local sync = spawner.Sync
+        local entries, seen = {}, {}
+        for _, bucket in ipairs({{sync.Weapons, "Weapons"}, {sync.Item, "Item"}}) do
+            for itemId, data in pairs(bucket[1] or {}) do
+                if type(data) == "table" and spawner.IsSpawnerRarity(data, itemId)
+                    and not spawner.IsExcludedItem(itemId, data)
+                    and spawner.GetProfileOwnedTable(bucket[2])
+                    and not seen[tostring(itemId)] then
+                    seen[tostring(itemId)] = true
+                    local name = tostring(data.ItemName or data.DisplayName or data.Name or itemId)
+                    if spawner.IsChromaItem(itemId, data)
+                        and name:lower():gsub("[^%w]", ""):sub(1, 6) ~= "chroma" then
+                        name = "Chroma " .. name
+                    end
+                    table.insert(entries, {id = itemId, itemType = bucket[2], name = name, data = data})
+                end
+            end
+        end
+        table.sort(entries, function(a, b)
+            if a.name:lower() == b.name:lower() then return tostring(a.id) < tostring(b.id) end
+            return a.name:lower() < b.name:lower()
+        end)
+        state.entries = entries
+        for i, entry in ipairs(entries) do
+            local card = Instance.new("Frame")
+            card.Name = "WeaponCard"
+            card.LayoutOrder = i
+            card.BackgroundColor3 = Color3.fromRGB(15, 7, 10)
+            card.BorderSizePixel = 0
+            card.Parent = list
+            Instance.new("UICorner", card).CornerRadius = UDim.new(0, 3)
+            local stroke = Instance.new("UIStroke")
+            stroke.Color = Color3.fromRGB(105, 7, 22)
+            stroke.Thickness = 1
+            stroke.Parent = card
+            local icon = Instance.new("ImageLabel")
+            icon.Name = "Icon"
+            icon.Size = UDim2.new(1, -7, 1, -30)
+            icon.Position = UDim2.fromOffset(3, 2)
+            icon.BackgroundTransparency = 1
+            icon.Image = getImage(entry)
+            icon.ScaleType = Enum.ScaleType.Fit
+            icon.Parent = card
+            local nameLabel = Instance.new("TextLabel")
+            nameLabel.Size = UDim2.new(1, -4, 0, 27)
+            nameLabel.Position = UDim2.new(0, 2, 1, -28)
+            nameLabel.BackgroundTransparency = 1
+            nameLabel.Font = Enum.Font.GothamBold
+            nameLabel.Text = entry.name
+            nameLabel.TextWrapped = true
+            nameLabel.TextScaled = true
+            nameLabel.TextColor3 = Color3.fromRGB(245, 232, 236)
+            nameLabel.Parent = card
+            local sizeLimit = Instance.new("UITextSizeConstraint")
+            sizeLimit.MinTextSize = 7
+            sizeLimit.MaxTextSize = 10
+            sizeLimit.Parent = nameLabel
+            local click = Instance.new("TextButton")
+            click.Size = UDim2.fromScale(1, 1)
+            click.BackgroundTransparency = 1
+            click.Text = ""
+            click.Parent = card
+            click.MouseButton1Click:Connect(function()
+                state.selected = entry
+                chosen.Text = "SELECTED: " .. entry.name
+                feedback.Text = ""
+                for _, pair in ipairs(state.cards) do
+                    local border = pair.Frame:FindFirstChildOfClass("UIStroke")
+                    if border then
+                        border.Color = pair.Entry == entry and Color3.fromRGB(232, 205, 215) or Color3.fromRGB(105, 7, 22)
+                        border.Thickness = pair.Entry == entry and 2 or 1
+                    end
+                end
+            end)
+            table.insert(state.cards, {Frame = card, Entry = entry})
+        end
+        refreshFilter()
+        feedback.Text = "LOADED " .. #entries .. " WEAPONS"
+    end
+    spawn.MouseButton1Click:Connect(function()
+        if not state.selected then feedback.Text = "SELECT A WEAPON FIRST" return end
+        if not spawner.LoadModules() then feedback.Text = "WEAPON DATA UNAVAILABLE" return end
+        local entry = state.selected
+        spawner.SetFakeInventoryAmount(entry.id, entry.itemType, state.amount)
+        spawner.RefreshMainInventoryNow()
+        feedback.Text = "SET " .. entry.name .. " X" .. state.amount
+    end)
+    ui.RefreshSpawnerWeaponList = refreshList
+    task.defer(refreshList)
+end
+
 WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.MouseButton1Click:Connect(function()
 	WeaponPackRuntime.ControllerUI.DeleteSpawnedButton.Text =
 		"DELETING..."
@@ -12193,6 +12555,59 @@ task.defer(function()
 	resizeGrip.Parent =
 		popup
 
+	-- Make room for the per-bot name editor without removing existing controls.
+	-- The bot-selection dropdown stays at its original overlay position.
+	for _, child in ipairs(popup:GetChildren()) do
+		if child:IsA("GuiObject")
+			and child ~= targetMenu
+			and child.Position.Y.Scale == 0
+			and child.Position.Y.Offset >= 114 then
+			child.Position = UDim2.new(
+				child.Position.X.Scale,
+				child.Position.X.Offset,
+				0,
+				child.Position.Y.Offset + 56
+			)
+		end
+	end
+	popup.Size = UDim2.fromOffset(520, 660)
+	popup.Position = UDim2.new(0.5, -260, 0.5, -330)
+
+	local usernameTitle = popupLabel("USERNAME", 112, 18)
+	local usernameInput = Instance.new("TextBox")
+	usernameInput.Name = "BotUsernameInput"
+	usernameInput.Size = UDim2.new(1, -146, 0, 32)
+	usernameInput.Position = UDim2.fromOffset(10, 133)
+	usernameInput.BackgroundColor3 = Color3.fromRGB(15, 8, 11)
+	usernameInput.BorderSizePixel = 0
+	usernameInput.ClearTextOnFocus = false
+	usernameInput.PlaceholderText = "Select a bot"
+	usernameInput.Text = ""
+	usernameInput.TextColor3 = Color3.fromRGB(245, 236, 238)
+	usernameInput.PlaceholderColor3 = Color3.fromRGB(135, 88, 96)
+	usernameInput.Font = Enum.Font.Gotham
+	usernameInput.TextSize = 12
+	usernameInput.TextXAlignment = Enum.TextXAlignment.Left
+	usernameInput.ZIndex = 103
+	usernameInput.Parent = popup
+	local namePadding = Instance.new("UIPadding")
+	namePadding.PaddingLeft = UDim.new(0, 9)
+	namePadding.PaddingRight = UDim.new(0, 9)
+	namePadding.Parent = usernameInput
+	local nameCorner = Instance.new("UICorner")
+	nameCorner.CornerRadius = UDim.new(0, 4)
+	nameCorner.Parent = usernameInput
+
+	local saveUsernameButton = createButton(
+		"SAVE",
+		UDim2.new(1, -126, 0, 133),
+		UDim2.fromOffset(116, 32),
+		popup
+	)
+	saveUsernameButton.Name = "SaveBotUsername"
+	saveUsernameButton.ZIndex = 103
+	saveUsernameButton.TextSize = 11
+
 	WeaponPackRuntime.ControllerUI.SelectedCustomizeBot =
 		nil
 
@@ -12246,6 +12661,8 @@ task.defer(function()
 			if not bot then
 				targetButton.Text =
 					"SELECT BOT"
+				usernameInput.Text = ""
+				usernameInput.PlaceholderText = "Select a bot"
 
 				animationButton.Text =
 					"ANIMATION: --"
@@ -12261,6 +12678,9 @@ task.defer(function()
 
 				return
 			end
+
+			usernameInput.Text = tostring(bot.username or bot.model.Name or "")
+			usernameInput.PlaceholderText = "Bot username"
 
 			targetButton.Text =
 				"BOT: "
@@ -12547,6 +12967,28 @@ task.defer(function()
 					0
 				)
 		end
+
+	-- Renames only the local NPC; the Roblox account/avatar ID is unchanged.
+	saveUsernameButton.MouseButton1Click:Connect(function()
+		local bot = WeaponPackRuntime.ControllerUI.GetSelectedCustomizeBot()
+		if not bot then
+			usernameInput.PlaceholderText = "Select a bot first"
+			return
+		end
+		local newName = tostring(usernameInput.Text or "")
+		newName = newName:gsub("^%s+", ""):gsub("%s+$", "")
+		if newName == "" then
+			usernameInput.Text = tostring(bot.username or "")
+			return
+		end
+		newName = newName:sub(1, 32)
+		bot.username = newName
+		bot.model.Name = newName
+		if bot.humanoid and bot.humanoid.Parent then
+			bot.humanoid.DisplayName = newName
+		end
+		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets()
+	end)
 
 	targetButton.MouseButton1Click:Connect(function()
 		WeaponPackRuntime.ControllerUI.RefreshBotCustomizeTargets()
@@ -12947,9 +13389,9 @@ task.defer(function()
 					),
 					math.clamp(
 						startSize.Y + delta.Y,
-						524,
+						580,
 						math.max(
-							524,
+							580,
 							viewport.Y - 40
 						)
 					)
@@ -15006,6 +15448,13 @@ local function holsterWeapon(character, weaponName, slotModelName)
 
 	if not source then
 		return false, "weapon visual not found"
+	end
+
+	-- Only bots: reject placeholder Parts before mounting them on a character.
+	if character ~= player.Character
+		and not WeaponPackRuntime.BotToolHasUsableVisual(source) then
+		source:Destroy()
+		return false, "bot weapon mesh unavailable"
 	end
 
 	local model =
@@ -26487,6 +26936,13 @@ end)
                     root:Destroy()
                 end
 
+                return nil
+            end
+
+            -- Bot catalog visuals must contain real mesh geometry.
+            -- A bare Part would otherwise appear as a black block in-game.
+            if not WeaponPackRuntime.BotToolHasUsableVisual(root) then
+                root:Destroy()
                 return nil
             end
 
